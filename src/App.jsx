@@ -1,122 +1,55 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useState } from 'react';
+import { Activity, BarChart3, Crosshair, Users } from 'lucide-react';
+import CommandLayout from './components/layout/CommandLayout';
+import { AvailabilityBadge, PriorityBadge } from './components/ui/Badges';
 
-function App() {
-  const [count, setCount] = useState(0)
+// Core Admin navigation tabs (Features 1–7)
+const ADMIN_NAV = [
+  { id: 'dashboard', label: 'Command Center', icon: Activity },
+  { id: 'missions', label: 'Mission Board', icon: Crosshair, badge: 2 },
+  { id: 'roster', label: 'Hero Roster & Approvals', icon: Users, badge: 2 },
+  { id: 'analytics', label: 'Tactical Analytics', icon: BarChart3 },
+];
+
+export default function App() {
+  // App owns which tab is currently open, and passes it down to CommandLayout
+  const [activeTab, setActiveTab] = useState('dashboard');
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
+    <CommandLayout
+      navItems={ADMIN_NAV}
+      activeTab={activeTab}
+      onTabChange={setActiveTab}
+      onNewMission={() => alert('Mission Creation Modal arrives in Branch 4!')}
+      onLogout={() => alert('Login & Role Guards arrive in Branch 2!')}
+    >
+      {/* Everything inside here becomes the "children" prop of CommandLayout! */}
+      <div className="space-y-6">
+        <div className="p-6 rounded-2xl bg-[#0A1020]/90 border border-cyan-500/25">
+          <span className="text-[11px] font-mono uppercase tracking-widest text-cyan-400">
+            BRANCH 1 ONLINE • ACTIVE VIEW: {activeTab.toUpperCase()}
+          </span>
+          <h3 className="text-2xl font-extrabold text-white mt-1">
+            Welcome to Baxter Building Command OS
+          </h3>
+          <p className="text-sm text-slate-400 mt-2 max-w-2xl">
+            Your Vite + React + Tailwind v4 foundation and dark S.H.I.E.L.D. layout shell are
+            live! Try clicking the 4 sidebar links or shrinking your browser window to test the
+            mobile slide-out menu.
           </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
 
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
+          {/* Reusable Badges Preview */}
+          <div className="mt-5 pt-5 border-t border-slate-800 flex flex-wrap items-center gap-3">
+            <PriorityBadge priority="CRITICAL" />
+            <PriorityBadge priority="HIGH" />
+            <PriorityBadge priority="MEDIUM" />
+            <PriorityBadge priority="LOW" />
+            <AvailabilityBadge availability="AVAILABLE" />
+            <AvailabilityBadge availability="ON_MISSION" />
+            <AvailabilityBadge availability="STANDBY" />
+          </div>
         </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
-  )
+      </div>
+    </CommandLayout>
+  );
 }
-
-export default App
