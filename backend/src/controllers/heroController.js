@@ -79,9 +79,13 @@ export async function completeMission(req, res) {
             return res.status(400).json({ message: "You are not assigned to this mission.", successful: false });
         }
 
-        const success = await Mission.updateOne({ _id : mission_id }, { status: "compeleted" })
+        const success_mission = await Mission.updateOne({ _id : mission_id }, { status: "compeleted" })
 
-        if ( success ) {
+        let energy = hero.energy > 0 ? hero.energy - 1 : 0, status = energy == 0 ? "RESTING" : "AVAILABLE" ; 
+
+        const success_hero = await Hero.updateOne({ user }, { energy, status });
+
+        if ( success_mission && success_hero ) {
             return res.status(200).json({ message: "Mission Completed.", successful: true })
         }
 
