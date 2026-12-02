@@ -46,7 +46,7 @@ export async function verifyHero(req, res) {
 export async function createMission(req, res) {
     const { title, description, abilities, priority, deadline } = req.body;
     try {
-        if ( !title || !description || !abilities.length || !priority || !deadline ) {
+        if ( !title || !description || !abilities || !priority || !deadline ) {
             return res.status(400).json({ message: "All fields must be filled.", successful: false })
         }
         if ( await Mission.create({ title, description, abilities, priority, deadline }) ) {
@@ -54,6 +54,7 @@ export async function createMission(req, res) {
             return res.status(200).json({ message: "Mission created successfully.", successful: true })
         }
     } catch (error) {
+        console.log(error)
         return res.status(500).json({ message: "Server collapsed.", successful: false })       
     }
 }
@@ -65,7 +66,7 @@ export async function createMission(req, res) {
 export async function getHeroList(req, res) {
     const { abilities } = req.body;
     try {
-        if ( !abilities.length ) {
+        if ( !abilities ) {
             return res.status(400).json({ message: "No abilities were retrived.", successful: false })
         }
         const heroes = [];
@@ -86,7 +87,7 @@ export async function getHeroList(req, res) {
 export async function getMissionList(req, res) {
     try {
         const missions = await Mission.find({ status: "pending" }, null, { sort: { deadline: -1, priority: 1 } })
-        return res.status(200).json({ missions, message: "Retrived Heroes", successful: true })
+        return res.status(200).json({ missions, message: "Retrived Pending Missions", successful: true })
     } catch (error) {
         return res.status(500).json({ message: "Server collapsed.", successful: false })           
     }
@@ -96,10 +97,10 @@ export async function getMissionList(req, res) {
  * @param {Request} req
  * @param {Response} res
 */
-export async function assignHeroes(req, res) {
+export async function  assignHeroes(req, res) {
     const { mission_id: _id, heroes } = req.body;
     try {
-        if ( !heroes.length ) {
+        if ( !heroes ) {
             return res.status(400).json({ message: "No heroes were retrieved.", successful: false })
         }
         const success = await Mission.findOneAndUpdate({ _id }, { heroes });

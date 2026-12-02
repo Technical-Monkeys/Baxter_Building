@@ -1,4 +1,5 @@
 import mongoose, { model, Schema } from "mongoose"
+import Hero from "./hero.js";
 const MissionSchema = new Schema({
     title: {
         type: String,
@@ -22,7 +23,8 @@ const MissionSchema = new Schema({
         required: true
     },
     heroes: {
-        type: [String],
+        type: [mongoose.Schema.Types.ObjectId],
+        ref: Hero
     },
     status: {
         type: String,

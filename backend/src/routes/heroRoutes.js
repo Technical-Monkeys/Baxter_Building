@@ -9,7 +9,7 @@ heroRoutes.get("/", (req, res) => {
     return res.json({ message: "I am a hero" })
 })
 heroRoutes.post('/complete-details', heroController.completeDetails)
-heroRoutes.patch('/update-details', heroController.completeDetails)
-heroRoutes.post('/complete-mission', heroController.completeDetails)
+heroRoutes.patch('/update-details', heroController.updateDetails)
+heroRoutes.patch('/complete-mission', heroController.completeMission)
 
 export default heroRoutes

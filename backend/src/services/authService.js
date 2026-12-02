@@ -12,13 +12,13 @@ export const loginUser = async (req, res) => {
         const { email, password } = req.body;
         const user = await User.findOne({ email });
         if (!user) {
-            return res.json({
+            return res.status(404).json({
                 message: "User not found!!"
             });
         }
         const matchValue = await bcrypt.compare(password, user.passwordHash);
         if (!matchValue) {
-            return res.json({
+            return res.status(401).json({
                 message: "Incorrect passsword"
             });
         }
@@ -34,7 +34,7 @@ export const loginUser = async (req, res) => {
         };
 
         res.cookie("token", token, cookieSetUp);
-        return res.json({
+        return res.status(200).json({
             message: "Login successful"
         });
     } catch (error) {

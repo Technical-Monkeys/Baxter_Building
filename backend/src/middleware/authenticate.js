@@ -17,7 +17,7 @@ req.user = info;
 next();
 
     } catch (error) {
-        res.json({
+        return res.status(401).json({
             message: "Invalid or expired token"
         });
     }
