@@ -144,3 +144,96 @@ export const INITIAL_HEROES = [
     joinedAt: '2026-12-01',
   },
 ];
+
+export const INITIAL_MISSIONS = [
+  {
+    id: 'm-101',
+    code: 'OP-OMEGA-01',
+    title: 'Ultron Satellite Firewall Breach',
+    description:
+      'Rogue AI sub-routines are attempting to hijack S.H.I.E.L.D. orbital defense satellites above the Atlantic sector. Requires immediate orbital intercept and cyber neutralization.',
+    requiredAbilities: ['Flight', 'Tech & AI', 'Cyber Warfare'],
+    priority: 'CRITICAL',
+    status: 'ONGOING',
+    sector: 'Low Earth Orbit — Sector 4',
+    startDate: '2026-12-01',
+    deadline: '2026-12-03',
+    assignedHeroIds: ['h-1'], // Iron Man
+    createdBy: 'Director Nick Fury',
+  },
+  {
+    id: 'm-102',
+    code: 'OP-SHADOW-09',
+    title: 'Oscorp Bio-Vault Heist Interception',
+    description:
+      'Unidentified mercenaries armed with Chitauri tech are breaching the Manhattan sub-level containment lab. Prevent bio-sample extraction with zero civilian casualties.',
+    requiredAbilities: ['Agility & Reflexes', 'Stealth & Espionage', 'Super Strength'],
+    priority: 'HIGH',
+    status: 'ONGOING',
+    sector: 'Manhattan — Baxter Perimeter',
+    startDate: '2026-12-01',
+    deadline: '2026-12-02',
+    assignedHeroIds: ['h-4'], // Spider-Man
+    createdBy: 'Director Nick Fury',
+  },
+  {
+    id: 'm-103',
+    code: 'OP-NEBULA-14',
+    title: 'Negative Zone Portal Stabilization',
+    description:
+      'An unstable quantum tear has opened inside Sub-Basement 7 of the Baxter Building. Needs dimensional shielding, cosmic calibration, and arcane reinforcement.',
+    requiredAbilities: ['Force Fields', 'Cosmic Awareness', 'Magic & Reality'],
+    priority: 'CRITICAL',
+    status: 'PENDING',
+    sector: 'Baxter Building — Lab 07',
+    startDate: '2026-12-02',
+    deadline: '2026-12-05',
+    assignedHeroIds: [],
+    createdBy: 'Director Nick Fury',
+  },
+  {
+    id: 'm-104',
+    code: 'OP-AEGIS-22',
+    title: 'Sokovia Hydra Bunker Sweep',
+    description:
+      'Satellite recon spotted renewed thermal signatures at an abandoned Hydra outpost. Deploy tactical command to sweep, secure intel drives, and neutralize hostiles.',
+    requiredAbilities: ['Tactical Leadership', 'Stealth & Espionage', 'Super Strength'],
+    priority: 'MEDIUM',
+    status: 'PENDING',
+    sector: 'Eastern Europe — Grid 19B',
+    startDate: '2026-12-03',
+    deadline: '2026-12-06',
+    assignedHeroIds: [],
+    createdBy: 'Director Nick Fury',
+  },
+  {
+    id: 'm-105',
+    code: 'OP-SOLAR-04',
+    title: 'Stark Expo Reactor Containment',
+    description:
+      'Successfully stabilized an experimental Arc-Plasma prototype before thermal runaway during the Queens Tech Summit.',
+    requiredAbilities: ['Tech & AI', 'Energy Blasts', 'Force Fields'],
+    priority: 'HIGH',
+    status: 'COMPLETED',
+    sector: 'Queens — Expo Dome',
+    startDate: '2026-11-26',
+    deadline: '2026-11-28',
+    assignedHeroIds: ['h-5', 'h-6'], // Mr. Fantastic & Invisible Woman
+    createdBy: 'Director Nick Fury',
+  },
+  {
+    id: 'm-106',
+    code: 'OP-VANGUARD-07',
+    title: 'Helicarrier Engine Turbine Defense',
+    description:
+      'Repelled an aerial drone swarm targeting Helicarrier 64 propulsion systems during North Sea patrol.',
+    requiredAbilities: ['Flight', 'Energy Blasts', 'Tactical Leadership'],
+    priority: 'MEDIUM',
+    status: 'COMPLETED',
+    sector: 'North Sea — Airspace Alpha',
+    startDate: '2026-11-24',
+    deadline: '2026-11-25',
+    assignedHeroIds: ['h-2', 'h-3'], // Captain America & Scarlet Witch
+    createdBy: 'Director Nick Fury',
+  },
+];
