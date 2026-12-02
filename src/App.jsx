@@ -6,8 +6,8 @@ import ProtectedRoute from './components/auth/ProtectedRoute';
 import { AvailabilityBadge, PriorityBadge } from './components/ui/Badges';
 import { useAuth } from './context/AuthContext';
 import AuthPage from './pages/AuthPage';
+import RosterAndApprovalsPage from './pages/admin/RosterAndApprovalsPage';
 
-// Navigation tabs for Director Nick Fury (ADMIN)
 const ADMIN_NAV = [
   { id: 'dashboard', label: 'Command Center', icon: Activity },
   { id: 'missions', label: 'Mission Board', icon: Crosshair, badge: 2 },
@@ -15,7 +15,6 @@ const ADMIN_NAV = [
   { id: 'analytics', label: 'Tactical Analytics', icon: BarChart3 },
 ];
 
-// Navigation tabs for Approved Superheroes (HERO)
 const HERO_NAV = [
   { id: 'hero-home', label: 'My Command HUD', icon: Shield },
   { id: 'hero-missions', label: 'Assigned Missions', icon: Crosshair },
@@ -29,7 +28,6 @@ function AdminPortalShell() {
 
   const pendingCount = heroes.filter((h) => h.status === 'PENDING').length;
 
-  // Dynamically attach live pending-approvals count badge onto the Roster tab
   const navWithCounts = ADMIN_NAV.map((item) =>
     item.id === 'roster' ? { ...item, badge: pendingCount } : item
   );
@@ -48,24 +46,37 @@ function AdminPortalShell() {
       onNewMission={() => alert('Mission Creation Modal arrives in Branch 4!')}
       onLogout={handleLogout}
     >
-      <div className="p-6 rounded-2xl bg-[#0A1020]/90 border border-cyan-500/25 space-y-4">
-        <span className="text-[11px] font-mono uppercase tracking-widest text-cyan-400">
-          NICK FURY ADMIN PORTAL • ACTIVE TAB: {activeTab.toUpperCase()}
-        </span>
-        <h3 className="text-2xl font-extrabold text-white">
-          Welcome, {user.name}
-        </h3>
-        <p className="text-sm text-slate-400 max-w-2xl">
-          Role Guard verified (<code className="text-cyan-300">role === &quot;ADMIN&quot;</code>).
-          You currently have <strong className="text-amber-400">{pendingCount}</strong> pending
-          hero enlistment dossiers waiting in the queue for Branch 3!
-        </p>
-        <div className="pt-4 border-t border-slate-800 flex flex-wrap gap-2">
-          <PriorityBadge priority="CRITICAL" />
-          <PriorityBadge priority="HIGH" />
-          <AvailabilityBadge availability="AVAILABLE" />
+      {/* NEW IN BRANCH 3: Render our real Roster & Approvals page when activeTab === 'roster' */}
+      {activeTab === 'roster' ? (
+        <RosterAndApprovalsPage />
+      ) : (
+        <div className="p-6 rounded-2xl bg-[#0A1020]/90 border border-cyan-500/25 space-y-4">
+          <span className="text-[11px] font-mono uppercase tracking-widest text-cyan-400">
+            NICK FURY ADMIN PORTAL • ACTIVE TAB: {activeTab.toUpperCase()}
+          </span>
+          <h3 className="text-2xl font-extrabold text-white">Welcome, {user.name}</h3>
+          <p className="text-sm text-slate-400 max-w-2xl">
+            You currently have <strong className="text-amber-400">{pendingCount}</strong> pending
+            hero enlistment dossiers waiting for clearance review.
+          </p>
+
+          <div className="flex flex-wrap items-center gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() => setActiveTab('roster')}
+              className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-bold text-xs uppercase tracking-wider cursor-pointer"
+            >
+              Open Hero Roster & Approvals →
+            </button>
+          </div>
+
+          <div className="pt-4 border-t border-slate-800 flex flex-wrap gap-2">
+            <PriorityBadge priority="CRITICAL" />
+            <PriorityBadge priority="HIGH" />
+            <AvailabilityBadge availability="AVAILABLE" />
+          </div>
         </div>
-      </div>
+      )}
     </CommandLayout>
   );
 }
@@ -129,7 +140,6 @@ export default function App() {
 
   return (
     <Routes>
-      {/* If already logged in, visiting /login bounces straight to their portal */}
       <Route
         path="/login"
         element={
@@ -141,7 +151,6 @@ export default function App() {
         }
       />
 
-      {/* Nick Fury Admin Portal */}
       <Route
         path="/admin"
         element={
@@ -151,7 +160,6 @@ export default function App() {
         }
       />
 
-      {/* Superhero Operative Portal */}
       <Route
         path="/hero"
         element={
@@ -161,7 +169,6 @@ export default function App() {
         }
       />
 
-      {/* Catch-all: redirect unknown URLs to /login */}
       <Route path="*" element={<Navigate to="/login" replace />} />
     </Routes>
   );

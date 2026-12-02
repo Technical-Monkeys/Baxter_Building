@@ -1,10 +1,8 @@
 import { createContext, useContext, useState } from 'react';
 import { INITIAL_HEROES } from '../data/mockData';
 
-// 1. Create the empty Context "broadcast channel"
 const AuthContext = createContext(null);
 
-// Helper: safely read saved JSON from localStorage without ever crashing
 function readStorage(key, fallback) {
   try {
     const raw = localStorage.getItem(key);
@@ -14,20 +12,22 @@ function readStorage(key, fallback) {
   }
 }
 
-// 2. Provider Component: wraps our whole app and shares auth data & functions
 export function AuthProvider({ children }) {
-  // Restore logged-in user if the browser was refreshed
   const [user, setUser] = useState(() => readStorage('baxter_session', null));
   const [heroes, setHeroes] = useState(() => readStorage('baxter_heroes', INITIAL_HEROES));
 
-  // Save session helper (also stores a mock JWT token for our Branch 1 Axios client!)
+  // NEW IN BRANCH 3: Single helper so every hero update stays synced with localStorage
+  const persistHeroes = (updatedList) => {
+    setHeroes(updatedList);
+    localStorage.setItem('baxter_heroes', JSON.stringify(updatedList));
+  };
+
   const saveSession = (sessionObj) => {
     setUser(sessionObj);
     localStorage.setItem('baxter_session', JSON.stringify(sessionObj));
     localStorage.setItem('baxter_token', `mock-jwt-${sessionObj.role.toLowerCase()}`);
   };
 
-  // Email + Password Login
   const login = (email, password) => {
     const normalized = email.trim().toLowerCase();
 
@@ -35,7 +35,6 @@ export function AuthProvider({ children }) {
       return { ok: false, error: 'Please enter both your S.H.I.E.L.D. email and passkey.' };
     }
 
-    // Admin Check (Director Nick Fury)
     if (normalized === 'fury@shield.gov' || normalized.includes('admin')) {
       const adminSession = {
         role: 'ADMIN',
@@ -47,7 +46,6 @@ export function AuthProvider({ children }) {
       return { ok: true, role: 'ADMIN' };
     }
 
-    // Superhero Check
     const foundHero = heroes.find((h) => h.email.toLowerCase() === normalized);
     if (!foundHero) {
       return {
@@ -56,7 +54,6 @@ export function AuthProvider({ children }) {
       };
     }
 
-    // Block unapproved recruits (Process Flow Step 2 in your PDF!)
     if (foundHero.status === 'PENDING') {
       return {
         ok: false,
@@ -75,7 +72,6 @@ export function AuthProvider({ children }) {
     return { ok: true, role: 'HERO' };
   };
 
-  // 1-Click Demo Login (super handy for testing & hackathon demos)
   const quickLogin = (target) => {
     if (target === 'ADMIN') {
       return login('fury@shield.gov', 'director-pass');
@@ -85,7 +81,6 @@ export function AuthProvider({ children }) {
     return login(hero.email, 'hero-pass');
   };
 
-  // Register New Superhero (enters PENDING status for Nick Fury to approve in Branch 3)
   const registerHero = ({ name, codename, email, expertise, abilities }) => {
     const cleanEmail = email.trim().toLowerCase();
     const alreadyExists = heroes.some((h) => h.email.toLowerCase() === cleanEmail);
@@ -94,7 +89,6 @@ export function AuthProvider({ children }) {
       return { ok: false, error: 'An operative with this email is already registered.' };
     }
 
-    // Generate 2-letter initials (e.g. "Captain Marvel" -> "CM")
     const initials = codename
       .trim()
       .split(/\s+/)
@@ -120,21 +114,30 @@ export function AuthProvider({ children }) {
       joinedAt: new Date().toISOString().slice(0, 10),
     };
 
-    const updatedHeroes = [newHero, ...heroes];
-    setHeroes(updatedHeroes);
-    localStorage.setItem('baxter_heroes', JSON.stringify(updatedHeroes));
-
+    persistHeroes([newHero, ...heroes]);
     return { ok: true, hero: newHero };
   };
 
-  // Terminate Session
+  // NEW IN BRANCH 3: Nick Fury approves a pending recruit -> unlocks their Hero Portal!
+  const approveHero = (heroId) => {
+    const updated = heroes.map((h) =>
+      h.id === heroId ? { ...h, status: 'APPROVED', clearanceLevel: 5 } : h
+    );
+    persistHeroes(updated);
+  };
+
+  // NEW IN BRANCH 3: Nick Fury rejects a pending recruit -> removes dossier from queue
+  const rejectHero = (heroId) => {
+    const updated = heroes.filter((h) => h.id !== heroId);
+    persistHeroes(updated);
+  };
+
   const logout = () => {
     setUser(null);
     localStorage.removeItem('baxter_session');
     localStorage.removeItem('baxter_token');
   };
 
-  // Find the full hero profile object if a Hero is currently logged in
   const currentHeroProfile =
     user?.role === 'HERO' ? heroes.find((h) => h.id === user.heroId) || null : null;
 
@@ -143,11 +146,13 @@ export function AuthProvider({ children }) {
       value={{
         user,
         heroes,
-        setHeroes,
+        setHeroes: persistHeroes,
         currentHeroProfile,
         login,
         quickLogin,
         registerHero,
+        approveHero,
+        rejectHero,
         logout,
       }}
     >
@@ -156,7 +161,6 @@ export function AuthProvider({ children }) {
   );
 }
 
-// 3. Custom Hook: makes reading auth super clean in any component
 export function useAuth() {
   const ctx = useContext(AuthContext);
   if (!ctx) {
