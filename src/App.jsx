@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import HeroPortalPage from './pages/hero/HeroPortalPage';
 import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { Activity, BarChart3, Crosshair, Edit3, Shield, Users } from 'lucide-react';
 import CommandLayout from './components/layout/CommandLayout';
@@ -115,7 +116,7 @@ function AdminPortalShell() {
 }
 
 function HeroPortalShell() {
-  const { user, currentHeroProfile, logout } = useAuth();
+  const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('hero-home');
 
@@ -132,38 +133,7 @@ function HeroPortalShell() {
       user={user}
       onLogout={handleLogout}
     >
-      <div className="p-6 rounded-2xl bg-[#0A1020]/90 border border-cyan-500/25 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <span className="text-[11px] font-mono uppercase tracking-widest text-cyan-400">
-              SUPERHERO OPERATIVE PORTAL • ACTIVE TAB: {activeTab.toUpperCase()}
-            </span>
-            <h3 className="text-2xl font-extrabold text-white mt-1">
-              Operative Link Active: {currentHeroProfile?.codename || user.name}
-            </h3>
-          </div>
-          {currentHeroProfile && (
-            <AvailabilityBadge availability={currentHeroProfile.availability} />
-          )}
-        </div>
-
-        <p className="text-sm text-slate-400">
-          {currentHeroProfile?.expertise || 'Cleared S.H.I.E.L.D. superhero operative.'}
-        </p>
-
-        {currentHeroProfile && (
-          <div className="flex flex-wrap gap-1.5 pt-2">
-            {currentHeroProfile.abilities.map((ab) => (
-              <span
-                key={ab}
-                className="px-2.5 py-1 rounded-lg text-xs font-mono bg-cyan-500/10 text-cyan-300 border border-cyan-500/25"
-              >
-                {ab}
-              </span>
-            ))}
-          </div>
-        )}
-      </div>
+      <HeroPortalPage activeTab={activeTab} />
     </CommandLayout>
   );
 }

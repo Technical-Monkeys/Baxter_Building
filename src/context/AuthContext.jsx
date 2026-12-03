@@ -132,6 +132,35 @@ export function AuthProvider({ children }) {
     persistHeroes(updated);
   };
 
+  // 7: Letting logged-in heroes update their own availability, expertise & abilities
+  const updateHeroProfile = (heroId, { expertise, abilities, availability }) => {
+    if (!abilities || abilities.length === 0) {
+      return { ok: false, error: 'You must keep at least one combat or tactical ability.' };
+    }
+
+    const updated = heroes.map((h) =>
+      h.id === heroId
+        ? {
+            ...h,
+            expertise: expertise.trim() || h.expertise,
+            abilities,
+            availability,
+            // Switching into STANDBY rest cools workload down (-15%)
+            fatigue:
+              availability === 'STANDBY' && h.availability !== 'STANDBY'
+                ? Math.max(0, h.fatigue - 15)
+                : h.fatigue,
+          }
+        : h
+    );
+    persistHeroes(updated);
+    return {
+      ok: true,
+      message: 'Dossier synchronized with Baxter Building Command Database.',
+    };
+  };
+
+
   const logout = () => {
     setUser(null);
     localStorage.removeItem('baxter_session');

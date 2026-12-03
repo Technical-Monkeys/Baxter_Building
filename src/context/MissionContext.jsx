@@ -1,7 +1,6 @@
 import { createContext, useContext, useState } from 'react';
 import { INITIAL_MISSIONS } from '../data/mockData';
 import { useAuth } from './AuthContext';
-import { isHeroOnActiveMission } from '../utils/matchingEngine';
 
 const MissionContext = createContext(null);
 
@@ -26,7 +25,7 @@ export function MissionProvider({ children }) {
     localStorage.setItem('baxter_missions', JSON.stringify(updatedList));
   };
 
-  // Create a new mission directive (Branch 4)
+  // From Branch 4: Create a brand-new mission directive
   const createMission = ({
     title,
     description,
@@ -58,10 +57,13 @@ export function MissionProvider({ children }) {
     return newMission;
   };
 
-  // Update mission status & automatically free heroes when completed (Branch 7)
+  // NEW IN BRANCH 7: Update mission status (PENDING / ONGOING / COMPLETED)
+  // Automatically frees assigned heroes & increments completedMissions when a mission finishes!
   const updateMissionStatus = (missionId, newStatus) => {
     const target = missions.find((m) => m.id === missionId);
-    if (!target || target.status === newStatus) return { ok: false };
+    if (!target || target.status === newStatus) {
+      return { ok: false };
+    }
 
     const updatedMissions = missions.map((m) =>
       m.id === missionId ? { ...m, status: newStatus } : m
@@ -75,7 +77,8 @@ export function MissionProvider({ children }) {
       if (movingToCompleted || reopeningFromCompleted) {
         const updatedHeroes = heroes.map((h) => {
           if (!target.assignedHeroIds.includes(h.id)) return h;
-          const hasOtherActive = updatedMissions.some(
+
+          const hasOtherActiveMission = updatedMissions.some(
             (m) =>
               m.id !== missionId &&
               m.status !== 'COMPLETED' &&
@@ -85,10 +88,11 @@ export function MissionProvider({ children }) {
           if (movingToCompleted) {
             return {
               ...h,
-              availability: hasOtherActive ? 'ON_MISSION' : 'AVAILABLE',
+              availability: hasOtherActiveMission ? 'ON_MISSION' : 'AVAILABLE',
               completedMissions: h.completedMissions + 1,
             };
           }
+
           return {
             ...h,
             availability: 'ON_MISSION',
@@ -99,70 +103,10 @@ export function MissionProvider({ children }) {
       }
     }
 
-    return { ok: true, message: `${target.code} updated to ${newStatus}.` };
-  };
-
-  // Assign an available hero to a mission (blocks double-booking cleanly, no fatigue math)
-  const assignHeroToMission = (missionId, heroId) => {
-    const mission = missions.find((m) => m.id === missionId);
-    const hero = heroes.find((h) => h.id === heroId);
-    if (!mission || !hero) return { ok: false, error: 'Mission or hero not found.' };
-
-    if (isHeroOnActiveMission(hero, missions)) {
-      return {
-        ok: false,
-        error: `${hero.codename} is currently unavailable or already assigned to an active mission.`,
-      };
-    }
-
-    const updatedMissions = missions.map((m) =>
-      m.id === missionId
-        ? {
-            ...m,
-            assignedHeroIds: [...m.assignedHeroIds, heroId],
-            status: m.status === 'PENDING' ? 'ONGOING' : m.status,
-          }
-        : m
-    );
-    persistMissions(updatedMissions);
-
-    const updatedHeroes = heroes.map((h) =>
-      h.id === heroId ? { ...h, availability: 'ON_MISSION' } : h
-    );
-    setHeroes(updatedHeroes);
-
-    return { ok: true, message: `${hero.codename} assigned to ${mission.code}.` };
-  };
-
-  // Recall / remove a hero from a mission and return them to AVAILABLE
-  const unassignHero = (missionId, heroId) => {
-    const mission = missions.find((m) => m.id === missionId);
-    const hero = heroes.find((h) => h.id === heroId);
-    if (!mission || !hero) return { ok: false, error: 'Mission or hero not found.' };
-
-    const updatedMissions = missions.map((m) => {
-      if (m.id !== missionId) return m;
-      const remaining = m.assignedHeroIds.filter((id) => id !== heroId);
-      return {
-        ...m,
-        assignedHeroIds: remaining,
-        status: remaining.length === 0 && m.status === 'ONGOING' ? 'PENDING' : m.status,
-      };
-    });
-    persistMissions(updatedMissions);
-
-    const stillActiveElsewhere = updatedMissions.some(
-      (m) => m.status !== 'COMPLETED' && m.assignedHeroIds.includes(heroId)
-    );
-
-    const updatedHeroes = heroes.map((h) =>
-      h.id === heroId
-        ? { ...h, availability: stillActiveElsewhere ? 'ON_MISSION' : 'AVAILABLE' }
-        : h
-    );
-    setHeroes(updatedHeroes);
-
-    return { ok: true, message: `${hero.codename} recalled from ${mission.code}.` };
+    return {
+      ok: true,
+      message: `${target.code} updated to ${newStatus}.`,
+    };
   };
 
   return (
@@ -172,9 +116,6 @@ export function MissionProvider({ children }) {
         setMissions: persistMissions,
         createMission,
         updateMissionStatus,
-        assignHeroToMission,
-        quickAssignHero: assignHeroToMission,
-        unassignHero,
       }}
     >
       {children}
