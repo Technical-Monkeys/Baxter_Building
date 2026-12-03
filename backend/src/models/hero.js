@@ -22,7 +22,27 @@ const heroSchema = new mongoose.Schema({
     },
     energy: {
         type: Number,
-        required: true    
+        required: true,
+        min: 0
+    },
+    max_energy: {
+        type: Number,
+        required: true,
+        min: 1,
+        validate: Number.isInteger
+    },
+    rest_limit: {
+        type: Number,
+        required: true,
+        min: 0,
+        validate: {
+            validator: (value) => value > 0,
+            message: "Rest limit must be greater than zero."
+        }
+    },
+    resting_since: {
+        type: Date,
+        default: null
     },
     user: {
         type: mongoose.Schema.Types.ObjectId,

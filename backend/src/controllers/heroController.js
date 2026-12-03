@@ -9,17 +9,33 @@ import User from "../models/user.js";
 export async function completeDetails(req, res) {
     const { name, ability, description } = req.body;   
     const { id: user } = req.user;
-    
-    let { energy } = req.body
-    
-    if ( !name || !ability || !description || !energy || !user ) {
+
+    const maxEnergy = Number(req.body.max_energy);
+    const restLimit = Number(req.body.rest_limit);
+
+    if (
+        !name ||
+        !ability ||
+        !description ||
+        !user ||
+        !Number.isInteger(maxEnergy) ||
+        maxEnergy < 1 ||
+        !Number.isFinite(restLimit) ||
+        restLimit <= 0
+    ) {
         return res.status(400).json({ message: "All fields must be provided.", successful: false })
     }
 
-    energy = energy < 10 ? energy : 10;
-
     try {
-        const success = await Hero.create({ name, ability, description, energy, user })
+        const success = await Hero.create({
+            name,
+            ability,
+            description,
+            energy: maxEnergy,
+            max_energy: maxEnergy,
+            rest_limit: restLimit,
+            user
+        })
         if ( success ) {
             return res.status(200).json({ message: "Hero registration completed.", successful: true })
         }
@@ -44,7 +60,7 @@ export async function updateDetails(req, res) {
             name: name ? name : hero.name, 
             ability: ability ? ability : hero.ability, 
             description: description ? description : hero.description,
-            energy: !energy ? hero.energy : energy > 10 ? 10 : energy 
+            energy: !energy ? hero.energy : Math.min(Math.max(Number(energy), 0), hero.max_energy)
         })        
 
         if ( success ) {
@@ -81,9 +97,11 @@ export async function completeMission(req, res) {
 
         const success_mission = await Mission.updateOne({ _id : mission_id }, { status: "compeleted" })
 
-        let energy = hero.energy > 0 ? hero.energy - 1 : 0, status = energy == 0 ? "RESTING" : "AVAILABLE" ; 
+        const energy = Math.max(0, hero.energy - 1);
+        const status = energy === 0 ? "RESTING" : "AVAILABLE";
+        const resting_since = energy === 0 ? (hero.resting_since || new Date()) : null;
 
-        const success_hero = await Hero.updateOne({ user }, { energy, status });
+        const success_hero = await Hero.updateOne({ user }, { energy, status, resting_since });
 
         if ( success_mission && success_hero ) {
             return res.status(200).json({ message: "Mission Completed.", successful: true })

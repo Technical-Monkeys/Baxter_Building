@@ -8,6 +8,7 @@ import userRoutes from "./src/routes/userRoutes.js";
 import adminRoutes from "./src/routes/adminRoutes.js";
 import authorize from "./src/middleware/authorize.js";
 import authenticate from "./src/middleware/authenticate.js";
+import { startHeroRecoveryService } from "./src/services/heroRecoveryService.js";
 
 const app = express();
 
@@ -20,7 +21,8 @@ app.use(cookieParser());
 app.use(express.json());
 
 dotenv.config();
-connectDB();
+await connectDB();
+await startHeroRecoveryService();
 
 app.get("/", (req, res) => {
     res.send("Server is running");
