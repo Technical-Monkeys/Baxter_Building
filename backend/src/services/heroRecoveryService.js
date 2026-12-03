@@ -40,6 +40,7 @@ export async function startHeroRecoveryService() {
                     {
                         $set: {
                             status: "AVAILABLE",
+                            availability: "AVAILABLE",
                             energy: hero.max_energy,
                             resting_since: null
                         }

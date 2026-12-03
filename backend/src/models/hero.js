@@ -1,6 +1,4 @@
 import mongoose from "mongoose";
-import User from "./user.js";
-
 const heroSchema = new mongoose.Schema({
     name:{
         type: String,
@@ -9,8 +7,41 @@ const heroSchema = new mongoose.Schema({
     },
     status:{
         type: String,
-        enum: ["RESTING","ON-MISSION","AVAILABLE"],
+        enum: ["RESTING", "AVAILABLE", "ON-MISSION"],
         default: "AVAILABLE"
+    },
+    availability: {
+        type: String,
+        enum: ["AVAILABLE", "ON_MISSION", "STANDBY"],
+        default: "AVAILABLE"
+    },
+    codename: {
+        type: String,
+        trim: true
+    },
+    expertise: {
+        type: String,
+        trim: true,
+        default: "General Tactical Operations"
+    },
+    fatigue: {
+        type: Number,
+        default: 0,
+        min: 0,
+        max: 100
+    },
+    clearanceLevel: {
+        type: Number,
+        default: 1,
+        min: 1
+    },
+    accentColor: {
+        type: String,
+        default: "#06B6D4"
+    },
+    joinedAt: {
+        type: Date,
+        default: Date.now
     },
     abilities: {
         type: [{ type: String, trim: true }],
@@ -49,9 +80,14 @@ const heroSchema = new mongoose.Schema({
         default: 0,
         min: 0
     },
+    completedMissions: {
+        type: Number,
+        default: 0,
+        min: 0
+    },
     user: {
         type: mongoose.Schema.Types.ObjectId,
-        ref: User,
+        ref: "User",
         required: true
     }
 });

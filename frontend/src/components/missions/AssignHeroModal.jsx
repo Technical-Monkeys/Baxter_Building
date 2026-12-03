@@ -26,19 +26,20 @@ export default function AssignHeroModal({ missionId, onClose }) {
 
   if (!mission) return null;
 
-  const handleAssign = (heroId) => {
-    const res = assignHeroToMission(mission.id, heroId);
+  const handleAssign = async (heroId) => {
+    const res = await assignHeroToMission(mission.id, heroId);
     setFeedback({
       type: res.ok ? 'OK' : 'ERROR',
       text: res.ok ? res.message : res.error,
     });
   };
 
-  const handleUnassign = (heroId) => {
-    const res = unassignHero(mission.id, heroId);
-    if (res.ok) {
-      setFeedback({ type: 'OK', text: res.message });
-    }
+  const handleUnassign = async (heroId) => {
+    const res = await unassignHero(mission.id, heroId);
+    setFeedback({
+      type: res.ok ? 'OK' : 'ERROR',
+      text: res.ok ? res.message : res.error,
+    });
   };
 
   return (

@@ -1,5 +1,4 @@
 import mongoose, { model, Schema } from "mongoose"
-import Hero from "./hero.js";
 const MissionSchema = new Schema({
     title: {
         type: String,
@@ -15,8 +14,25 @@ const MissionSchema = new Schema({
     },
     priority: {
         type: String,
-        enum: ["Low", "Medium", "High"],
+        enum: ["LOW", "MEDIUM", "HIGH", "CRITICAL", "Low", "Medium", "High"],
         required: true
+    },
+    code: {
+        type: String,
+        unique: true,
+        sparse: true
+    },
+    sector: {
+        type: String,
+        default: "Manhattan — Baxter Perimeter"
+    },
+    startDate: {
+        type: Date,
+        default: Date.now
+    },
+    createdBy: {
+        type: String,
+        default: "Director"
     },
     deadline: {
         type: Date,
@@ -24,12 +40,12 @@ const MissionSchema = new Schema({
     },
     heroes: {
         type: [mongoose.Schema.Types.ObjectId],
-        ref: Hero
+        ref: "Hero"
     },
     status: {
         type: String,
-        enum: ["pending", "working", "completed", "failed"],
-        default: "pending",
+        enum: ["PENDING", "ONGOING", "COMPLETED", "pending", "working", "completed", "failed"],
+        default: "PENDING",
     }
     
 },{timestamps: true})

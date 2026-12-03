@@ -6,24 +6,23 @@ import {
   CheckCircle2,
   Cpu,
   Lock,
-  Sparkles,
   UserPlus,
 } from 'lucide-react';
 import ShieldEmblem from '../components/ui/ShieldEmblem';
 import { useAuth } from '../context/AuthContext';
-import { ALL_ABILITIES } from '../data/mockData';
+import { ALL_ABILITIES } from '../data/abilities';
 
 export default function AuthPage() {
   const navigate = useNavigate();
-  const { login, quickLogin, registerHero } = useAuth();
+  const { login, registerHero, authError } = useAuth();
 
   // Switch between 'LOGIN' and 'REGISTER' tabs
   const [mode, setMode] = useState('LOGIN');
-  const [error, setError] = useState('');
+  const [error, setError] = useState(authError);
 
   // Login Form State (Controlled Inputs)
-  const [email, setEmail] = useState('fury@shield.gov');
-  const [password, setPassword] = useState('shield-level-10');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
 
   // Hero Enlistment (Registration) Form State
   const [regName, setRegName] = useState('');
@@ -33,6 +32,7 @@ export default function AuthPage() {
   const [regExpertise, setRegExpertise] = useState('');
   const [regAbilities, setRegAbilities] = useState(['Flight', 'Energy Blasts']);
   const [registeredHero, setRegisteredHero] = useState(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Add or remove an ability chip when clicked
   const toggleAbility = (ability) => {
@@ -44,30 +44,24 @@ export default function AuthPage() {
   };
 
   // Handle Login Form Submit
-  const handleLoginSubmit = (e) => {
+  const handleLoginSubmit = async (e) => {
     e.preventDefault(); // Stops the browser from refreshing the page!
     setError('');
-
-    const result = login(email, password);
-    if (!result.ok) {
-      setError(result.error);
-      return;
-    }
-
-    navigate(result.role === 'ADMIN' ? '/admin' : '/hero');
-  };
-
-  // Handle 1-Click Demo Portal Buttons
-  const handleQuickAccess = (target) => {
-    setError('');
-    const result = quickLogin(target);
-    if (result.ok) {
+    setIsSubmitting(true);
+    try {
+      const result = await login(email, password);
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
       navigate(result.role === 'ADMIN' ? '/admin' : '/hero');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
   // Handle Hero Registration Form Submit
-  const handleRegisterSubmit = (e) => {
+  const handleRegisterSubmit = async (e) => {
     e.preventDefault();
     setError('');
 
@@ -80,26 +74,31 @@ export default function AuthPage() {
       return;
     }
 
-    const result = registerHero({
-      name: regName,
-      codename: regCodename,
-      email: regEmail,
-      expertise: regExpertise,
-      abilities: regAbilities,
-    });
+    setIsSubmitting(true);
+    try {
+      const result = await registerHero({
+        name: regName,
+        codename: regCodename,
+        email: regEmail,
+        password: regPassword,
+        expertise: regExpertise,
+        abilities: regAbilities,
+      });
 
-    if (!result.ok) {
-      setError(result.error);
-      return;
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+
+      setRegisteredHero(result.hero);
+      setRegName('');
+      setRegCodename('');
+      setRegEmail('');
+      setRegPassword('');
+      setRegExpertise('');
+    } finally {
+      setIsSubmitting(false);
     }
-
-    // Show confirmation screen and reset inputs
-    setRegisteredHero(result.hero);
-    setRegName('');
-    setRegCodename('');
-    setRegEmail('');
-    setRegPassword('');
-    setRegExpertise('');
   };
 
   return (
@@ -243,45 +242,12 @@ export default function AuthPage() {
 
                   <button
                     type="submit"
+                    disabled={isSubmitting}
                     className="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-bold text-sm uppercase tracking-wider shadow-[0_0_24px_rgba(6,182,212,0.3)] transition-all cursor-pointer"
                   >
-                    Authenticate Clearance
+                    {isSubmitting ? 'Authenticating...' : 'Authenticate Clearance'}
                   </button>
                 </form>
-
-                {/* Instant 1-Click Demo Access */}
-                <div className="pt-5 border-t border-slate-800/80">
-                  <p className="text-[11px] font-mono uppercase tracking-wider text-slate-400 mb-3 flex items-center gap-2">
-                    <Sparkles className="w-3.5 h-3.5 text-cyan-400" />
-                    Quick Access Presets (Test Both Role Portals)
-                  </p>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                    <button
-                      type="button"
-                      onClick={() => handleQuickAccess('ADMIN')}
-                      className="p-3 rounded-xl bg-slate-900/90 hover:bg-cyan-500/15 border border-cyan-500/30 text-left transition-all cursor-pointer"
-                    >
-                      <span className="text-[10px] font-mono text-cyan-400 block">ADMIN PORTAL</span>
-                      <span className="text-xs font-bold text-white">Nick Fury</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleQuickAccess('h-1')}
-                      className="p-3 rounded-xl bg-slate-900/90 hover:bg-red-500/15 border border-slate-700 hover:border-red-500/40 text-left transition-all cursor-pointer"
-                    >
-                      <span className="text-[10px] font-mono text-red-400 block">HERO PORTAL</span>
-                      <span className="text-xs font-bold text-white">Iron Man</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleQuickAccess('h-4')}
-                      className="p-3 rounded-xl bg-slate-900/90 hover:bg-amber-500/15 border border-slate-700 hover:border-amber-500/40 text-left transition-all cursor-pointer"
-                    >
-                      <span className="text-[10px] font-mono text-amber-400 block">HERO PORTAL</span>
-                      <span className="text-xs font-bold text-white">Spider-Man</span>
-                    </button>
-                  </div>
-                </div>
               </div>
             ) : registeredHero ? (
               /* VIEW 2A: REGISTRATION CONFIRMATION SCREEN */
@@ -419,9 +385,10 @@ export default function AuthPage() {
 
                 <button
                   type="submit"
+                  disabled={isSubmitting}
                   className="w-full py-3 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-bold text-xs uppercase tracking-wider cursor-pointer"
                 >
-                  Submit Dossier for Nick Fury Approval
+                  {isSubmitting ? 'Transmitting Dossier...' : 'Submit Dossier for Nick Fury Approval'}
                 </button>
               </form>
             )}

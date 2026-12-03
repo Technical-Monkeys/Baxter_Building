@@ -3,7 +3,7 @@ import authenticate from "../middleware/authenticate.js";
 import authorize from "../middleware/authorize.js";
 import * as adminController from "../controllers/adminController.js";
 import { loginUser, logout } from "../services/authService.js";
-import protectedRoutes from "./protectedroutes.js";
+import protectedRoutes from "./protectedRoutes.js";
 
 const adminRoutes = Router();
 

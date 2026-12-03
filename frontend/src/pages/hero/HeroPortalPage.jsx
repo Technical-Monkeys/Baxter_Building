@@ -8,26 +8,40 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useMissions } from '../../context/MissionContext';
-import { ALL_ABILITIES } from '../../data/mockData';
+import { ALL_ABILITIES } from '../../data/abilities';
 import { AvailabilityBadge, PriorityBadge } from '../../components/ui/Badges';
 
 export default function HeroPortalPage({ activeTab }) {
-  const { currentHeroProfile: hero, updateHeroProfile } = useAuth();
+  const { currentHeroProfile: hero, refreshHeroProfile, updateHeroProfile } = useAuth();
   const { missions, updateMissionStatus } = useMissions();
 
   const [editExpertise, setEditExpertise] = useState(hero?.expertise || '');
   const [editAbilities, setEditAbilities] = useState(hero?.abilities || []);
   const [editAvailability, setEditAvailability] = useState(hero?.availability || 'AVAILABLE');
   const [feedback, setFeedback] = useState(null);
+  const [profileDirty, setProfileDirty] = useState(false);
 
-  // Keep form fields synced whenever the logged-in hero profile changes
   useEffect(() => {
-    if (hero) {
-      setEditExpertise(hero.expertise);
-      setEditAbilities(hero.abilities);
-      setEditAvailability(hero.availability);
-    }
-  }, [hero]);
+    if (!hero || profileDirty) return;
+    // Keep the editor aligned with profile changes returned by the backend.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setEditExpertise(hero.expertise);
+    setEditAbilities(hero.abilities);
+    setEditAvailability(hero.availability);
+  }, [hero, profileDirty]);
+
+  useEffect(() => {
+    if (hero?.recoveryStatus !== 'RESTING') return undefined;
+    const intervalId = window.setInterval(() => {
+      refreshHeroProfile().catch((error) => {
+        setFeedback({
+          type: 'ERROR',
+          text: `Could not refresh rest status: ${error.message}`,
+        });
+      });
+    }, 15_000);
+    return () => window.clearInterval(intervalId);
+  }, [hero?.recoveryStatus, refreshHeroProfile]);
 
   if (!hero) return null;
 
@@ -36,22 +50,23 @@ export default function HeroPortalPage({ activeTab }) {
   const activeOps = myMissions.filter((m) => m.status !== 'COMPLETED');
   const pastOps = myMissions.filter((m) => m.status === 'COMPLETED');
 
-  const handleStatusUpdate = (missionId, nextStatus) => {
-    const res = updateMissionStatus(missionId, nextStatus);
+  const handleStatusUpdate = async (missionId, nextStatus) => {
+    const res = await updateMissionStatus(missionId, nextStatus);
     if (res.ok) {
       setFeedback({ type: 'OK', text: res.message });
     }
   };
 
   const toggleAbility = (ab) => {
+    setProfileDirty(true);
     setEditAbilities((prev) =>
       prev.includes(ab) ? prev.filter((item) => item !== ab) : [...prev, ab]
     );
   };
 
-  const handleSaveProfile = (e) => {
+  const handleSaveProfile = async (e) => {
     e.preventDefault();
-    const res = updateHeroProfile(hero.id, {
+    const res = await updateHeroProfile(hero.id, {
       expertise: editExpertise,
       abilities: editAbilities,
       availability: editAvailability,
@@ -60,6 +75,7 @@ export default function HeroPortalPage({ activeTab }) {
       setFeedback({ type: 'ERROR', text: res.error });
       return;
     }
+    setProfileDirty(false);
     setFeedback({ type: 'OK', text: res.message });
   };
 
@@ -67,6 +83,9 @@ export default function HeroPortalPage({ activeTab }) {
   // SUB-VIEW 1: SELF-SERVICE PROFILE & ABILITIES EDITOR
   // =========================================================================
   if (activeTab === 'hero-profile') {
+    const recoveryTime = hero.restCompletesAt
+      ? new Date(hero.restCompletesAt).toLocaleString()
+      : null;
     return (
       <div className="max-w-3xl mx-auto space-y-4">
         {feedback && (
@@ -119,24 +138,40 @@ export default function HeroPortalPage({ activeTab }) {
             <label className="block text-xs font-mono uppercase text-slate-400 mb-2">
               Deployment Availability
             </label>
+            <p className="text-[11px] font-mono text-cyan-300 mb-2">
+              ENERGY: {hero.energy ?? 0}/{hero.maxEnergy ?? 0}
+            </p>
             <div className="grid grid-cols-3 gap-2.5">
               {['AVAILABLE', 'ON_MISSION', 'STANDBY'].map((status) => (
                 <button
                   type="button"
                   key={status}
-                  onClick={() => setEditAvailability(status)}
+                  onClick={() => {
+                    setProfileDirty(true);
+                    setEditAvailability(status);
+                  }}
+                  disabled={
+                    hero.recoveryStatus === 'RESTING' ||
+                    (hero.availability === 'ON_MISSION' && status !== 'ON_MISSION')
+                  }
                   className={`py-2.5 rounded-xl text-xs font-mono border transition-all cursor-pointer ${
                     editAvailability === status
                       ? 'bg-cyan-500/20 text-cyan-300 border-cyan-400 font-bold'
                       : 'bg-slate-900 text-slate-400 border-slate-800 hover:border-slate-600'
                   }`}
                 >
-                  {status.replace('_', ' ')}
+                  {status === 'STANDBY'
+                    ? hero.recoveryStatus === 'RESTING'
+                      ? 'RESTING'
+                      : 'START REST'
+                    : status.replace('_', ' ')}
                 </button>
               ))}
             </div>
             <p className="text-[11px] text-slate-500 mt-1.5 font-mono">
-              Tip: Switching to STANDBY initiates rest recovery (-15% workload).
+              {hero.recoveryStatus === 'RESTING'
+                ? `Rest in progress. Energy recovery completes ${recoveryTime || 'soon'}; deployment resumes automatically.`
+                : `Starting rest reduces workload by 15% once and restores energy after ${hero.restLimit || 1} hour(s).`}
             </p>
           </div>
 
@@ -148,7 +183,10 @@ export default function HeroPortalPage({ activeTab }) {
             <input
               type="text"
               value={editExpertise}
-              onChange={(e) => setEditExpertise(e.target.value)}
+              onChange={(e) => {
+                setProfileDirty(true);
+                setEditExpertise(e.target.value);
+              }}
               className="w-full px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:border-cyan-400 focus:outline-none"
             />
           </div>
@@ -197,9 +235,15 @@ export default function HeroPortalPage({ activeTab }) {
   return (
     <div className="space-y-6">
       {feedback && (
-        <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/35 text-xs text-emerald-300 flex items-center justify-between gap-2">
+        <div className={`p-3.5 rounded-xl border text-xs flex items-center justify-between gap-2 ${
+          feedback.type === 'ERROR'
+            ? 'bg-red-500/10 border-red-500/35 text-red-300'
+            : 'bg-emerald-500/10 border-emerald-500/35 text-emerald-300'
+        }`}>
           <span className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            {feedback.type === 'ERROR'
+              ? <AlertTriangle className="w-4 h-4 shrink-0" />
+              : <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />}
             {feedback.text}
           </span>
           <button
@@ -236,7 +280,10 @@ export default function HeroPortalPage({ activeTab }) {
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-xl font-extrabold text-white">{hero.codename}</h2>
-              <AvailabilityBadge availability={hero.availability} />
+              <AvailabilityBadge
+                availability={hero.availability}
+                recoveryStatus={hero.recoveryStatus}
+              />
             </div>
             <p className="text-xs text-slate-400 mt-1">
               {hero.name} • Clearance Level {hero.clearanceLevel} • {hero.expertise}

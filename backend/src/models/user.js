@@ -28,7 +28,7 @@ const userSchema = new mongoose.Schema({
     },
 
     application: {
-        type: String
+        type: mongoose.Schema.Types.Mixed
     }
 
 }, { timestamps: true });

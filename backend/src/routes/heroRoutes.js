@@ -1,13 +1,13 @@
 import { Router } from "express";
 import * as heroController from "../controllers/heroController.js"
+import * as portalController from "../controllers/portalController.js";
 
 const heroRoutes = Router();
 
-// 2 dec 2026 //
-heroRoutes.get("/", (req, res) => {
-    console.log("I am a hero")
-    return res.json({ message: "I am a hero" })
-})
+heroRoutes.get("/profile", portalController.getHeroProfile);
+heroRoutes.patch("/profile", portalController.updateHeroProfile);
+heroRoutes.get("/missions", portalController.listHeroMissions);
+heroRoutes.patch("/missions/:id/status", portalController.updateHeroMissionStatus);
 heroRoutes.post('/complete-details', heroController.completeDetails)
 heroRoutes.patch('/update-details', heroController.updateDetails)
 heroRoutes.get('/calendar', heroController.getCalendar)
