@@ -12,22 +12,36 @@ import { ALL_ABILITIES } from '../../data/abilities';
 import { AvailabilityBadge, PriorityBadge } from '../../components/ui/Badges';
 
 export default function HeroPortalPage({ activeTab }) {
-  const { currentHeroProfile: hero, updateHeroProfile } = useAuth();
+  const { currentHeroProfile: hero, refreshHeroProfile, updateHeroProfile } = useAuth();
   const { missions, updateMissionStatus } = useMissions();
 
   const [editExpertise, setEditExpertise] = useState(hero?.expertise || '');
   const [editAbilities, setEditAbilities] = useState(hero?.abilities || []);
   const [editAvailability, setEditAvailability] = useState(hero?.availability || 'AVAILABLE');
   const [feedback, setFeedback] = useState(null);
+  const [profileDirty, setProfileDirty] = useState(false);
 
   useEffect(() => {
-    if (!hero) return;
+    if (!hero || profileDirty) return;
     // Keep the editor aligned with profile changes returned by the backend.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setEditExpertise(hero.expertise);
     setEditAbilities(hero.abilities);
     setEditAvailability(hero.availability);
-  }, [hero]);
+  }, [hero, profileDirty]);
+
+  useEffect(() => {
+    if (hero?.recoveryStatus !== 'RESTING') return undefined;
+    const intervalId = window.setInterval(() => {
+      refreshHeroProfile().catch((error) => {
+        setFeedback({
+          type: 'ERROR',
+          text: `Could not refresh rest status: ${error.message}`,
+        });
+      });
+    }, 15_000);
+    return () => window.clearInterval(intervalId);
+  }, [hero?.recoveryStatus, refreshHeroProfile]);
 
   if (!hero) return null;
 
@@ -44,6 +58,7 @@ export default function HeroPortalPage({ activeTab }) {
   };
 
   const toggleAbility = (ab) => {
+    setProfileDirty(true);
     setEditAbilities((prev) =>
       prev.includes(ab) ? prev.filter((item) => item !== ab) : [...prev, ab]
     );
@@ -60,6 +75,7 @@ export default function HeroPortalPage({ activeTab }) {
       setFeedback({ type: 'ERROR', text: res.error });
       return;
     }
+    setProfileDirty(false);
     setFeedback({ type: 'OK', text: res.message });
   };
 
@@ -67,6 +83,9 @@ export default function HeroPortalPage({ activeTab }) {
   // SUB-VIEW 1: SELF-SERVICE PROFILE & ABILITIES EDITOR
   // =========================================================================
   if (activeTab === 'hero-profile') {
+    const recoveryTime = hero.restCompletesAt
+      ? new Date(hero.restCompletesAt).toLocaleString()
+      : null;
     return (
       <div className="max-w-3xl mx-auto space-y-4">
         {feedback && (
@@ -119,25 +138,40 @@ export default function HeroPortalPage({ activeTab }) {
             <label className="block text-xs font-mono uppercase text-slate-400 mb-2">
               Deployment Availability
             </label>
+            <p className="text-[11px] font-mono text-cyan-300 mb-2">
+              ENERGY: {hero.energy ?? 0}/{hero.maxEnergy ?? 0}
+            </p>
             <div className="grid grid-cols-3 gap-2.5">
               {['AVAILABLE', 'ON_MISSION', 'STANDBY'].map((status) => (
                 <button
                   type="button"
                   key={status}
-                  onClick={() => setEditAvailability(status)}
-                  disabled={hero.availability === 'ON_MISSION' && status !== 'ON_MISSION'}
+                  onClick={() => {
+                    setProfileDirty(true);
+                    setEditAvailability(status);
+                  }}
+                  disabled={
+                    hero.recoveryStatus === 'RESTING' ||
+                    (hero.availability === 'ON_MISSION' && status !== 'ON_MISSION')
+                  }
                   className={`py-2.5 rounded-xl text-xs font-mono border transition-all cursor-pointer ${
                     editAvailability === status
                       ? 'bg-cyan-500/20 text-cyan-300 border-cyan-400 font-bold'
                       : 'bg-slate-900 text-slate-400 border-slate-800 hover:border-slate-600'
                   }`}
                 >
-                  {status.replace('_', ' ')}
+                  {status === 'STANDBY'
+                    ? hero.recoveryStatus === 'RESTING'
+                      ? 'RESTING'
+                      : 'START REST'
+                    : status.replace('_', ' ')}
                 </button>
               ))}
             </div>
             <p className="text-[11px] text-slate-500 mt-1.5 font-mono">
-              Tip: Switching to STANDBY initiates rest recovery (-15% workload).
+              {hero.recoveryStatus === 'RESTING'
+                ? `Rest in progress. Energy recovery completes ${recoveryTime || 'soon'}; deployment resumes automatically.`
+                : `Starting rest reduces workload by 15% once and restores energy after ${hero.restLimit || 1} hour(s).`}
             </p>
           </div>
 
@@ -149,7 +183,10 @@ export default function HeroPortalPage({ activeTab }) {
             <input
               type="text"
               value={editExpertise}
-              onChange={(e) => setEditExpertise(e.target.value)}
+              onChange={(e) => {
+                setProfileDirty(true);
+                setEditExpertise(e.target.value);
+              }}
               className="w-full px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white focus:border-cyan-400 focus:outline-none"
             />
           </div>
@@ -243,7 +280,10 @@ export default function HeroPortalPage({ activeTab }) {
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <h2 className="text-xl font-extrabold text-white">{hero.codename}</h2>
-              <AvailabilityBadge availability={hero.availability} />
+              <AvailabilityBadge
+                availability={hero.availability}
+                recoveryStatus={hero.recoveryStatus}
+              />
             </div>
             <p className="text-xs text-slate-400 mt-1">
               {hero.name} • Clearance Level {hero.clearanceLevel} • {hero.expertise}

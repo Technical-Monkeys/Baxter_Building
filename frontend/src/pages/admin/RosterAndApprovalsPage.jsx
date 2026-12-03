@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   AlertTriangle,
   CheckCircle2,
@@ -11,9 +11,10 @@ import { useAuth } from '../../context/AuthContext';
 import { ALL_ABILITIES } from '../../data/abilities';
 import { AvailabilityBadge } from '../../components/ui/Badges';
 import HeroDossierModal from '../../components/roster/HeroDossierModal';
+import { getApiError } from '../../api/portal';
 
 export default function RosterAndApprovalsPage() {
-  const { heroes, approveHero, rejectHero } = useAuth();
+  const { heroes, approveHero, rejectHero, refreshHeroes } = useAuth();
 
   // Derived lists: computed straight from AuthContext's master heroes array
   const approvedHeroes = heroes.filter((h) => h.status === 'APPROVED');
@@ -25,8 +26,35 @@ export default function RosterAndApprovalsPage() {
   // Search, Filter, Modal & Status Feedback State
   const [searchQuery, setSearchQuery] = useState('');
   const [abilityFilter, setAbilityFilter] = useState('ALL');
-  const [selectedHero, setSelectedHero] = useState(null);
+  const [selectedHeroId, setSelectedHeroId] = useState(null);
   const [feedback, setFeedback] = useState(null);
+  const [syncError, setSyncError] = useState('');
+  const selectedHero = heroes.find((hero) => hero.id === selectedHeroId) || null;
+
+  useEffect(() => {
+    let active = true;
+    let syncing = false;
+    const syncRoster = async () => {
+      if (syncing) return;
+      syncing = true;
+      try {
+        await refreshHeroes();
+        if (active) setSyncError('');
+      } catch (error) {
+        console.error('Failed to refresh hero roster:', getApiError(error));
+        if (active) setSyncError(getApiError(error));
+      } finally {
+        syncing = false;
+      }
+    };
+
+    syncRoster();
+    const intervalId = window.setInterval(syncRoster, 10_000);
+    return () => {
+      active = false;
+      window.clearInterval(intervalId);
+    };
+  }, [refreshHeroes]);
 
   // Filter active roster using BOTH the search box AND the ability dropdown
   const filteredRoster = approvedHeroes.filter((hero) => {
@@ -69,6 +97,11 @@ export default function RosterAndApprovalsPage() {
 
   return (
     <div className="space-y-5">
+      {syncError && (
+        <div className="p-3.5 rounded-xl bg-red-500/10 border border-red-500/35 text-xs text-red-300">
+          Could not refresh the hero roster: {syncError}
+        </div>
+      )}
       {/* ACTION FEEDBACK BANNER */}
       {feedback && (
         <div
@@ -295,7 +328,10 @@ export default function RosterAndApprovalsPage() {
                         <p className="text-xs text-slate-400 truncate">{hero.name}</p>
                       </div>
                     </div>
-                    <AvailabilityBadge availability={hero.availability} />
+                    <AvailabilityBadge
+                      availability={hero.availability}
+                      recoveryStatus={hero.recoveryStatus}
+                    />
                   </div>
 
                   <p className="text-xs text-slate-400 line-clamp-2">{hero.expertise}</p>
@@ -343,7 +379,7 @@ export default function RosterAndApprovalsPage() {
                     </span>
                     <button
                       type="button"
-                      onClick={() => setSelectedHero(hero)}
+                      onClick={() => setSelectedHeroId(hero.id)}
                       className="text-cyan-400 hover:text-cyan-300 font-mono text-[11px] flex items-center gap-1 cursor-pointer"
                     >
                       <Eye className="w-3.5 h-3.5" /> Dossier
@@ -357,7 +393,7 @@ export default function RosterAndApprovalsPage() {
       )}
 
       {/* HERO DOSSIER POPUP MODAL */}
-      <HeroDossierModal hero={selectedHero} onClose={() => setSelectedHero(null)} />
+      <HeroDossierModal hero={selectedHero} onClose={() => setSelectedHeroId(null)} />
     </div>
   );
 }

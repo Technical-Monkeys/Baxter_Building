@@ -30,7 +30,10 @@ export default function HeroDossierModal({ hero, onClose }) {
             <div>
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-lg font-bold text-white">{hero.codename}</h3>
-                <AvailabilityBadge availability={hero.availability} />
+                <AvailabilityBadge
+                  availability={hero.availability}
+                  recoveryStatus={hero.recoveryStatus}
+                />
               </div>
               <p className="text-xs text-slate-400 mt-0.5">
                 {hero.name} • Clearance Level {hero.clearanceLevel}

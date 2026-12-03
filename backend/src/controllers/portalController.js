@@ -7,6 +7,27 @@ import User from "../models/user.js";
 const avatarInitials = (value = "") =>
     value.split(/\s+/).map((part) => part[0]).join("").slice(0, 2).toUpperCase();
 
+function getAvailability(hero) {
+    if (hero.status === "RESTING") return "STANDBY";
+    if (hero.status === "ON-MISSION") return "ON_MISSION";
+    return hero.availability || "AVAILABLE";
+}
+
+function getRecoveryDetails(hero) {
+    const restingSince = hero.resting_since || null;
+    const restCompletesAt = hero.status === "RESTING" && restingSince
+        ? new Date(restingSince.getTime() + hero.rest_limit * 60 * 60 * 1000)
+        : null;
+    return {
+        recoveryStatus: hero.status || "AVAILABLE",
+        energy: hero.energy,
+        maxEnergy: hero.max_energy,
+        restLimit: hero.rest_limit,
+        restingSince: restingSince?.toISOString() || null,
+        restCompletesAt: restCompletesAt?.toISOString() || null
+    };
+}
+
 function serializeHero(hero, user, status = "APPROVED") {
     const codename = hero.codename || hero.name || user.name;
     return {
@@ -20,8 +41,8 @@ function serializeHero(hero, user, status = "APPROVED") {
         abilities: hero.abilities || [],
         expertise: hero.expertise || "General Tactical Operations",
         status,
-        availability: hero.availability ||
-            (hero.status === "ON-MISSION" ? "ON_MISSION" : hero.status === "RESTING" ? "STANDBY" : "AVAILABLE"),
+        availability: getAvailability(hero),
+        ...getRecoveryDetails(hero),
         fatigue: hero.fatigue || 0,
         completedMissions: hero.completedMissions ?? hero.successful_mission_count ?? 0,
         clearanceLevel: hero.clearanceLevel || 1,
@@ -206,10 +227,9 @@ export async function updateMissionStatus(req, res) {
     const mission = await Mission.findById(req.params.id);
     if (!mission) return res.status(404).json({ message: "Mission not found." });
     if (mission.status === status) return res.json({ mission: serializeMission(mission) });
-    if (isMissionCompleted(mission.status) && status === "PENDING") {
+    if (isMissionCompleted(mission.status)) {
         return res.status(409).json({ message: "Completed missions cannot be reopened." });
     }
-    const previousStatus = mission.status;
     const updatedMission = await Mission.findOneAndUpdate(
         { _id: mission._id, status: mission.status },
         { $set: { status } },
@@ -219,7 +239,7 @@ export async function updateMissionStatus(req, res) {
         return res.status(409).json({ message: "Mission status changed before this update was applied." });
     }
 
-    if (status === "COMPLETED" || isMissionCompleted(previousStatus)) {
+    if (status === "COMPLETED") {
         const assigned = await Hero.find({ _id: { $in: mission.heroes } });
         for (const hero of assigned) {
             const otherActive = await Mission.exists({
@@ -227,16 +247,7 @@ export async function updateMissionStatus(req, res) {
                 heroes: hero._id,
                 status: { $nin: ["COMPLETED", "completed", "failed"] }
             });
-            hero.availability = status === "COMPLETED" && otherActive ? "ON_MISSION" :
-                status === "COMPLETED" ? "AVAILABLE" : "ON_MISSION";
-            if (status === "COMPLETED" && !isMissionCompleted(previousStatus)) {
-                hero.completedMissions += 1;
-                hero.successful_mission_count += 1;
-                hero.fatigue = Math.min(100, hero.fatigue + 10);
-            } else if (isMissionCompleted(previousStatus) && status !== "COMPLETED") {
-                hero.completedMissions = Math.max(0, hero.completedMissions - 1);
-                hero.successful_mission_count = Math.max(0, hero.successful_mission_count - 1);
-            }
+            finishMissionForHero(hero, otherActive);
             await hero.save();
         }
     }
@@ -264,7 +275,7 @@ export async function assignHero(req, res) {
         if (!user || user.role !== "HERO") {
             return res.status(403).json({ message: "Only approved heroes can be assigned." });
         }
-        if (hero.availability !== "AVAILABLE") {
+        if (hero.availability !== "AVAILABLE" || hero.status === "RESTING" || hero.energy <= 0) {
             return res.status(409).json({ message: "Hero is not currently available." });
         }
         const activeAssignment = await Mission.exists({
@@ -275,6 +286,7 @@ export async function assignHero(req, res) {
         mission.heroes.push(hero._id);
         mission.status = "ONGOING";
         hero.availability = "ON_MISSION";
+        hero.status = "ON-MISSION";
     } else {
         if (!mission.heroes.some((id) => id.equals(hero._id))) {
             return res.status(409).json({ message: "Hero is not assigned to this mission." });
@@ -285,7 +297,15 @@ export async function assignHero(req, res) {
             heroes: hero._id,
             status: { $nin: ["COMPLETED", "completed", "failed"] }
         });
-        hero.availability = otherActive ? "ON_MISSION" : "AVAILABLE";
+        if (otherActive) {
+            hero.availability = "ON_MISSION";
+            hero.status = "ON-MISSION";
+        } else if (hero.status === "RESTING" || hero.energy <= 0) {
+            beginRest(hero);
+        } else {
+            hero.availability = "AVAILABLE";
+            hero.status = "AVAILABLE";
+        }
         if (!mission.heroes.length && mission.status === "ONGOING") mission.status = "PENDING";
     }
     await Promise.all([mission.save(), hero.save()]);
@@ -322,13 +342,23 @@ export async function updateHeroProfile(req, res) {
     if (!activeAssignment && availability === "ON_MISSION") {
         return res.status(409).json({ message: "Availability is set to ON_MISSION by mission assignments." });
     }
-    if (availability === "STANDBY" && hero.availability !== "STANDBY") {
-        hero.fatigue = Math.max(0, hero.fatigue - 15);
+    if (hero.status === "RESTING" && availability !== "STANDBY") {
+        return res.status(409).json({ message: "Your rest cycle must finish before deployment availability can be changed." });
+    }
+    if (availability === "STANDBY" && hero.status !== "RESTING") {
+        if (activeAssignment) {
+            return res.status(409).json({ message: "You cannot begin resting while assigned to a mission." });
+        }
+        beginRest(hero);
     }
     hero.expertise = expertise?.trim() || hero.expertise;
     hero.description = hero.expertise;
     hero.abilities = [...new Set(abilities.map((ability) => ability.trim()))];
-    hero.availability = availability;
+    if (availability !== "STANDBY") {
+        hero.availability = availability;
+        if (availability === "AVAILABLE") hero.status = "AVAILABLE";
+        if (availability === "ON_MISSION") hero.status = "ON-MISSION";
+    }
     await hero.save();
     return res.json({ hero: serializeHero(hero, user) });
 }
@@ -372,10 +402,7 @@ export async function updateHeroMissionStatus(req, res) {
                 heroes: assignedHero._id,
                 status: { $nin: ["COMPLETED", "completed", "failed"] }
             });
-            assignedHero.completedMissions += 1;
-            assignedHero.successful_mission_count += 1;
-            assignedHero.fatigue = Math.min(100, assignedHero.fatigue + 10);
-            assignedHero.availability = otherActive ? "ON_MISSION" : "AVAILABLE";
+            finishMissionForHero(assignedHero, otherActive);
             await assignedHero.save();
         }
     } else {
@@ -389,4 +416,33 @@ export async function updateHeroMissionStatus(req, res) {
         }
     }
     return res.json({ mission: serializeMission(await Mission.findById(mission._id)) });
+}
+
+function beginRest(hero) {
+    if (hero.status !== "RESTING") {
+        hero.resting_since = new Date();
+        hero.fatigue = Math.max(0, hero.fatigue - 15);
+    }
+    hero.status = "RESTING";
+    hero.availability = "STANDBY";
+}
+
+function finishMissionForHero(hero, hasOtherActiveMission) {
+    hero.completedMissions += 1;
+    hero.successful_mission_count += 1;
+    hero.fatigue = Math.min(100, hero.fatigue + 10);
+    hero.energy = Math.max(0, hero.energy - 1);
+
+    if (hasOtherActiveMission) {
+        hero.status = "ON-MISSION";
+        hero.availability = "ON_MISSION";
+        return;
+    }
+    if (hero.energy === 0) {
+        beginRest(hero);
+        return;
+    }
+    hero.status = "AVAILABLE";
+    hero.availability = "AVAILABLE";
+    hero.resting_since = null;
 }

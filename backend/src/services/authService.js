@@ -6,6 +6,15 @@ import Hero from "../models/hero.js";
 function publicHero(hero, user) {
     if (!hero) return null;
     const codename = hero.codename || hero.name || user.name;
+    const restingSince = hero.resting_since || null;
+    const restCompletesAt = hero.status === "RESTING" && restingSince
+        ? new Date(restingSince.getTime() + hero.rest_limit * 60 * 60 * 1000)
+        : null;
+    const availability = hero.status === "RESTING"
+        ? "STANDBY"
+        : hero.status === "ON-MISSION"
+          ? "ON_MISSION"
+          : hero.availability || "AVAILABLE";
     return {
         id: String(hero._id),
         userId: String(user._id),
@@ -17,8 +26,13 @@ function publicHero(hero, user) {
         abilities: hero.abilities,
         expertise: hero.expertise,
         status: "APPROVED",
-        availability: hero.availability ||
-            (hero.status === "ON-MISSION" ? "ON_MISSION" : hero.status === "RESTING" ? "STANDBY" : "AVAILABLE"),
+        availability,
+        recoveryStatus: hero.status || "AVAILABLE",
+        energy: hero.energy,
+        maxEnergy: hero.max_energy,
+        restLimit: hero.rest_limit,
+        restingSince: restingSince?.toISOString() || null,
+        restCompletesAt: restCompletesAt?.toISOString() || null,
         fatigue: hero.fatigue,
         completedMissions: hero.completedMissions,
         clearanceLevel: hero.clearanceLevel,

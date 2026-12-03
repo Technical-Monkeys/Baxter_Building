@@ -136,7 +136,7 @@ export async function completeMission(req, res) {
             return res.status(400).json({ message: "You are not assigned to this mission.", successful: false });
         }
 
-        if (["completed", "failed"].includes(mission.status)) {
+        if (["COMPLETED", "completed", "FAILED", "failed"].includes(mission.status)) {
             return res.status(409).json({ message: "Mission already has a final status.", successful: false });
         }
 
@@ -163,8 +163,18 @@ export async function completeMission(req, res) {
         const energy = Math.max(0, hero.energy - 1);
         const heroStatus = energy === 0 ? "RESTING" : "AVAILABLE";
         const resting_since = energy === 0 ? (hero.resting_since || new Date()) : null;
+        const otherActiveMission = await Mission.exists({
+            _id: { $ne: mission._id },
+            heroes: hero._id,
+            status: { $nin: ["COMPLETED", "completed", "failed"] }
+        });
 
-        const success_hero = await Hero.updateOne({ user }, { energy, status: heroStatus, resting_since });
+        const success_hero = await Hero.updateOne({ user }, {
+            energy,
+            status: energy === 0 ? "RESTING" : otherActiveMission ? "ON-MISSION" : heroStatus,
+            availability: energy === 0 ? "STANDBY" : otherActiveMission ? "ON_MISSION" : "AVAILABLE",
+            resting_since
+        });
 
         if (success_heroes.acknowledged && success_hero.acknowledged) {
             const resultMessage = status === "completed" ? "Mission Completed." : "Mission Failed.";

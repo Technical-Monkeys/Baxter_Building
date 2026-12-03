@@ -23,7 +23,7 @@ export function PriorityBadge({ priority }) {
   );
 }
 
-export function AvailabilityBadge({ availability }) {
+export function AvailabilityBadge({ availability, recoveryStatus }) {
   const map = {
     AVAILABLE: {
       label: 'Available',
@@ -39,7 +39,10 @@ export function AvailabilityBadge({ availability }) {
     },
   };
 
-  const cfg = map[availability] || map.AVAILABLE;
+  const cfg =
+    recoveryStatus === 'RESTING'
+      ? { ...map.STANDBY, label: 'Resting' }
+      : map[availability] || map.AVAILABLE;
 
   return (
     <span

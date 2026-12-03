@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import {
   approveHeroRequest,
   getApiError,
@@ -114,17 +114,17 @@ export function AuthProvider({ children }) {
     }
   };
 
-  const refreshHeroes = async () => {
+  const refreshHeroes = useCallback(async () => {
     const updatedHeroes = await getHeroes();
     setHeroes(updatedHeroes);
     return updatedHeroes;
-  };
+  }, []);
 
-  const refreshHeroProfile = async () => {
+  const refreshHeroProfile = useCallback(async () => {
     const updatedHero = await getHeroProfile();
     setCurrentHeroProfile(updatedHero);
     return updatedHero;
-  };
+  }, []);
 
   const approveHero = async (heroId) => {
     const updatedHero = await approveHeroRequest(heroId);
