@@ -1,5 +1,6 @@
 import { createContext, useContext, useState } from 'react';
 import { INITIAL_MISSIONS } from '../data/mockData';
+import { useAuth } from './AuthContext';
 
 const MissionContext = createContext(null);
 
@@ -13,17 +14,18 @@ function readStorage(key, fallback) {
 }
 
 export function MissionProvider({ children }) {
+  const { heroes, setHeroes } = useAuth();
+
   const [missions, setMissions] = useState(() =>
     readStorage('baxter_missions', INITIAL_MISSIONS)
   );
 
-  // Single helper so every mission change updates BOTH React state and localStorage
   const persistMissions = (updatedList) => {
     setMissions(updatedList);
     localStorage.setItem('baxter_missions', JSON.stringify(updatedList));
   };
 
-  // Create a brand-new mission directive (always starts PENDING & unassigned)
+  // From Branch 4: Create a brand-new mission directive
   const createMission = ({
     title,
     description,
@@ -51,9 +53,60 @@ export function MissionProvider({ children }) {
       createdBy: 'Director Nick Fury',
     };
 
-    // Place the newly created mission at the very front of the queue
     persistMissions([newMission, ...missions]);
     return newMission;
+  };
+
+  // NEW IN BRANCH 7: Update mission status (PENDING / ONGOING / COMPLETED)
+  // Automatically frees assigned heroes & increments completedMissions when a mission finishes!
+  const updateMissionStatus = (missionId, newStatus) => {
+    const target = missions.find((m) => m.id === missionId);
+    if (!target || target.status === newStatus) {
+      return { ok: false };
+    }
+
+    const updatedMissions = missions.map((m) =>
+      m.id === missionId ? { ...m, status: newStatus } : m
+    );
+    persistMissions(updatedMissions);
+
+    if (target.assignedHeroIds.length > 0) {
+      const movingToCompleted = newStatus === 'COMPLETED' && target.status !== 'COMPLETED';
+      const reopeningFromCompleted = target.status === 'COMPLETED' && newStatus !== 'COMPLETED';
+
+      if (movingToCompleted || reopeningFromCompleted) {
+        const updatedHeroes = heroes.map((h) => {
+          if (!target.assignedHeroIds.includes(h.id)) return h;
+
+          const hasOtherActiveMission = updatedMissions.some(
+            (m) =>
+              m.id !== missionId &&
+              m.status !== 'COMPLETED' &&
+              m.assignedHeroIds.includes(h.id)
+          );
+
+          if (movingToCompleted) {
+            return {
+              ...h,
+              availability: hasOtherActiveMission ? 'ON_MISSION' : 'AVAILABLE',
+              completedMissions: h.completedMissions + 1,
+            };
+          }
+
+          return {
+            ...h,
+            availability: 'ON_MISSION',
+            completedMissions: Math.max(0, h.completedMissions - 1),
+          };
+        });
+        setHeroes(updatedHeroes);
+      }
+    }
+
+    return {
+      ok: true,
+      message: `${target.code} updated to ${newStatus}.`,
+    };
   };
 
   return (
@@ -62,6 +115,7 @@ export function MissionProvider({ children }) {
         missions,
         setMissions: persistMissions,
         createMission,
+        updateMissionStatus,
       }}
     >
       {children}
