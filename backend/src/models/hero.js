@@ -12,8 +12,8 @@ const heroSchema = new mongoose.Schema({
         enum: ["RESTING","ON-MISSION","AVAILABLE"],
         default: "AVAILABLE"
     },
-    ability: {
-        type: String,
+    abilities: {
+        type: [{ type: String, trim: true }],
         required: true
     },
     description: {
@@ -43,6 +43,11 @@ const heroSchema = new mongoose.Schema({
     resting_since: {
         type: Date,
         default: null
+    },
+    successful_mission_count: {
+        type: Number,
+        default: 0,
+        min: 0
     },
     user: {
         type: mongoose.Schema.Types.ObjectId,

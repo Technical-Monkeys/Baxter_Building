@@ -7,7 +7,7 @@ import User from "../models/user.js";
  * @param {Response} res 
 */ 
 export async function completeDetails(req, res) {
-    const { name, ability, description } = req.body;   
+    const { name, abilities, description } = req.body;
     const { id: user } = req.user;
 
     const maxEnergy = Number(req.body.max_energy);
@@ -15,7 +15,7 @@ export async function completeDetails(req, res) {
 
     if (
         !name ||
-        !ability ||
+        !abilities ||
         !description ||
         !user ||
         !Number.isInteger(maxEnergy) ||
@@ -29,7 +29,7 @@ export async function completeDetails(req, res) {
     try {
         const success = await Hero.create({
             name,
-            ability,
+            abilities,
             description,
             energy: maxEnergy,
             max_energy: maxEnergy,
@@ -49,16 +49,15 @@ export async function completeDetails(req, res) {
  * @param {Response} res
  */
 export async function updateDetails(req, res) {
-    const { name, ability, description, energy } = req.body;
+    const { name, abilities, description, energy } = req.body;
     const { id: _id } = req.user;
 
     try {
-        console.log("try Branch", name, ability, description, energy)
         const user = await User.findOne({ _id })
         const hero = await Hero.findOne({ user: user._id })
         const success = await Hero.updateOne({ user: user._id }, { 
             name: name ? name : hero.name, 
-            ability: ability ? ability : hero.ability, 
+            abilities: abilities || hero.abilities,
             description: description ? description : hero.description,
             energy: !energy ? hero.energy : Math.min(Math.max(Number(energy), 0), hero.max_energy)
         })        
@@ -73,11 +72,53 @@ export async function updateDetails(req, res) {
 }
 
 /**
+ * @param {Request} req
+ * @param {Response} res
+ */
+export async function getCalendar(req, res) {
+    const { id: user } = req.user;
+
+    try {
+        const hero = await Hero.findOne({ user }).select("_id");
+        if (!hero) {
+            return res.status(404).json({ message: "Hero profile not found.", successful: false });
+        }
+
+        const today = new Date();
+        const weekStart = new Date(Date.UTC(
+            today.getUTCFullYear(),
+            today.getUTCMonth(),
+            today.getUTCDate()
+        ));
+        const daysSinceMonday = (weekStart.getUTCDay() + 6) % 7;
+        weekStart.setUTCDate(weekStart.getUTCDate() - daysSinceMonday);
+
+        const weekEnd = new Date(weekStart);
+        weekEnd.setUTCDate(weekEnd.getUTCDate() + 7);
+
+        const missions = await Mission.find({
+            heroes: hero._id,
+            deadline: { $gte: weekStart, $lt: weekEnd }
+        }).sort({ deadline: 1 });
+
+        return res.status(200).json({
+            missions,
+            week: { start: weekStart.toISOString(), end: weekEnd.toISOString() },
+            message: "Calendar missions retrieved.",
+            successful: true
+        });
+    } catch (error) {
+        console.error("Failed to retrieve hero calendar:", error);
+        return res.status(500).json({ message: "Server collapse.", successful: false });
+    }
+}
+
+/**
  * @param {Request} req 
  * @param {Response} res 
 */
-export async function completeMission(req, res) {
-    const { mission_id } = req.body;
+export async function completeMission(req, res) {    
+    const { mission_id, status } = req.body;
     const { id: user } = req.user;
     try {
         const hero = await Hero.findOne({ user });
@@ -86,27 +127,49 @@ export async function completeMission(req, res) {
             return res.status(400).json({ message: "You are not verified hero.", successful: false });
         }
 
-        if (!( await Mission.exists({ _id : mission_id }) )) {
+        const mission = await Mission.findById(mission_id);
+        if (!mission) {
             return res.status(400).json({ message: "Mission does not exist.", successful: false });
         }
-        const mission = await Mission.findOne({ _id : mission_id })
 
-        if( !mission.heroes.includes(hero._id) ) {
+        if (!mission.heroes.some((assignedHero) => assignedHero.equals(hero._id))) {
             return res.status(400).json({ message: "You are not assigned to this mission.", successful: false });
         }
 
-        const success_mission = await Mission.updateOne({ _id : mission_id }, { status: "compeleted" })
-
-        const energy = Math.max(0, hero.energy - 1);
-        const status = energy === 0 ? "RESTING" : "AVAILABLE";
-        const resting_since = energy === 0 ? (hero.resting_since || new Date()) : null;
-
-        const success_hero = await Hero.updateOne({ user }, { energy, status, resting_since });
-
-        if ( success_mission && success_hero ) {
-            return res.status(200).json({ message: "Mission Completed.", successful: true })
+        if (["completed", "failed"].includes(mission.status)) {
+            return res.status(409).json({ message: "Mission already has a final status.", successful: false });
         }
 
+        const updatedMission = await Mission.findOneAndUpdate(
+            { _id: mission._id, status: mission.status },
+            { $set: { status } },
+            { new: true }
+        );
+        if (!updatedMission) {
+            return res.status(409).json({ message: "Mission status has already changed.", successful: false });
+        }
+
+        const countChange = status === "completed" ? 1 : -1;
+        const success_heroes = countChange > 0
+            ? await Hero.updateMany(
+                { _id: { $in: mission.heroes } },
+                { $inc: { successful_mission_count: countChange } }
+            )
+            : await Hero.updateMany(
+                { _id: { $in: mission.heroes }, successful_mission_count: { $gt: 0 } },
+                { $inc: { successful_mission_count: countChange } }
+            );
+
+        const energy = Math.max(0, hero.energy - 1);
+        const heroStatus = energy === 0 ? "RESTING" : "AVAILABLE";
+        const resting_since = energy === 0 ? (hero.resting_since || new Date()) : null;
+
+        const success_hero = await Hero.updateOne({ user }, { energy, status: heroStatus, resting_since });
+
+        if (success_heroes.acknowledged && success_hero.acknowledged) {
+            const resultMessage = status === "completed" ? "Mission Completed." : "Mission Failed.";
+            return res.status(200).json({ message: resultMessage, successful: true });
+        }
     } catch (error) {
         console.log(error);
         return res.status(500).json({ message: "Server collapse.", successful: false });

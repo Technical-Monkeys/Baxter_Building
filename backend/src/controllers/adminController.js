@@ -1,7 +1,9 @@
 import { hash } from "bcrypt";
+import mongoose from "mongoose";
 import Hero from "../models/hero.js";
 import User from "../models/user.js";
 import Mission from "../models/mission.js";
+import { sendMissionAssignmentNotifications } from "../services/notificationService.js";
 // import { boardRefresh } from "../services/boardService.js";
 
 /**
@@ -64,16 +66,33 @@ export async function createMission(req, res) {
  * @param {Response} res
 */
 export async function getHeroList(req, res) {
-    const { abilities } = req.body;
+    const { mission_id, abilities: requestedAbilities } = req.body;
     try {
-        if ( !abilities ) {
+        let abilities = requestedAbilities;
+        if (mission_id) {
+            const mission = await Mission.findById(mission_id).select("abilities");
+            if (!mission) {
+                return res.status(404).json({ message: "Mission does not exist.", successful: false });
+            }
+            abilities = mission.abilities;
+        }
+
+        if (!Array.isArray(abilities) || !abilities.length || abilities.some((ability) => typeof ability !== "string" || !ability.trim())) {
             return res.status(400).json({ message: "No abilities were retrived.", successful: false })
         }
-        const heroes = [];
-        for (const ability of abilities) {
-            const found = await Hero.find({ ability, status: "AVAILABLE" });
-            heroes.push(...found);
-        }
+
+        const requiredAbilities = new Set(abilities.map((ability) => ability.trim()));
+        const heroes = await Hero.find({
+            abilities: { $in: [...requiredAbilities] },
+            status: "AVAILABLE"
+        });
+        heroes.sort((first, second) => {
+            const firstMatches = first.abilities.filter((ability) => requiredAbilities.has(ability)).length;
+            const secondMatches = second.abilities.filter((ability) => requiredAbilities.has(ability)).length;
+            return secondMatches - firstMatches ||
+                second.successful_mission_count - first.successful_mission_count;
+        });
+
         return res.status(200).json({ heroes, message: "Retrived Heroes", successful: true })
     } catch (error) {
         return res.status(500).json({ message: "Server collapsed.", successful: false })           
@@ -99,15 +118,57 @@ export async function getMissionList(req, res) {
 */
 export async function  assignHeroes(req, res) {
     const { mission_id: _id, heroes } = req.body;
+
+    if (
+        !_id ||
+        !Array.isArray(heroes) ||
+        !mongoose.Types.ObjectId.isValid(_id) ||
+        heroes.some((heroId) => !mongoose.Types.ObjectId.isValid(heroId))
+    ) {
+        return res.status(400).json({ message: "A mission and valid hero ids are required.", successful: false });
+    }
+
     try {
-        if ( !heroes ) {
-            return res.status(400).json({ message: "No heroes were retrieved.", successful: false })
+        const mission = await Mission.findById(_id);
+        if (!mission) {
+            return res.status(404).json({ message: "Mission does not exist.", successful: false });
         }
-        const success = await Mission.findOneAndUpdate({ _id }, { heroes });
-        if ( success ) {
-            return res.status(200).json({ message: "Heroes assigned successfully.", successful: true })
+
+        const uniqueHeroIds = [...new Set(heroes.map(String))];
+        const assignedHeroes = await Hero.find({ _id: { $in: uniqueHeroIds } })
+            .populate("user", "name email");
+
+        if (assignedHeroes.length !== uniqueHeroIds.length) {
+            return res.status(400).json({ message: "One or more heroes do not exist.", successful: false });
         }
+
+        const existingHeroIds = new Set(mission.heroes.map(String));
+        const newlyAssignedHeroes = assignedHeroes.filter(
+            (hero) => !existingHeroIds.has(String(hero._id))
+        );
+
+        const updatedMission = await Mission.findOneAndUpdate(
+            { _id },
+            { $set: { heroes: uniqueHeroIds } },
+            { new: true }
+        );
+        if (!updatedMission) {
+            return res.status(404).json({ message: "Mission does not exist.", successful: false });
+        }
+
+        const notificationResults = await sendMissionAssignmentNotifications(newlyAssignedHeroes, mission);
+        const sentCount = notificationResults.filter((result) => result.sent).length;
+        const failedCount = notificationResults.length - sentCount;
+
+        return res.status(200).json({
+            message: failedCount
+                ? "Heroes assigned, but some notification emails could not be sent."
+                : "Heroes assigned successfully.",
+            successful: true,
+            notifications: { sent: sentCount, failed: failedCount }
+        });
     } catch (error) {
+        console.error("Failed to assign heroes:", error);
         return res.status(500).json({ message: "Server collapsed.", successful: false })           
     }
 }

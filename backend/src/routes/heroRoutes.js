@@ -10,6 +10,7 @@ heroRoutes.get("/", (req, res) => {
 })
 heroRoutes.post('/complete-details', heroController.completeDetails)
 heroRoutes.patch('/update-details', heroController.updateDetails)
+heroRoutes.get('/calendar', heroController.getCalendar)
 heroRoutes.patch('/complete-mission', heroController.completeMission)
 
 export default heroRoutes

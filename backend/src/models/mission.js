@@ -28,7 +28,7 @@ const MissionSchema = new Schema({
     },
     status: {
         type: String,
-        enum: ["pending", "working", "compeleted"],
+        enum: ["pending", "working", "completed", "failed"],
         default: "pending",
     }
     
