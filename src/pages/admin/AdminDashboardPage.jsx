@@ -13,7 +13,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useMissions } from '../../context/MissionContext';
 import { PriorityBadge } from '../../components/ui/Badges';
 
-export default function AdminDashboardPage({ onNavigate, onOpenCreate, lastCreatedCode }) {
+export default function AdminDashboardPage({ onNavigate, onOpenCreate, onOpenAssign, lastCreatedCode }) {
   const { heroes } = useAuth();
   const { missions } = useMissions();
 
@@ -227,9 +227,7 @@ export default function AdminDashboardPage({ onNavigate, onOpenCreate, lastCreat
 
                   <button
                     type="button"
-                    onClick={() =>
-                      alert(`Best-Fit Hero Matching for ${mission.code} arrives next in Branch 5!`)
-                    }
+                    onClick={() => onOpenAssign(mission.id)}
                     className="px-3 py-1.5 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-500/35 font-mono text-xs flex items-center gap-1.5 cursor-pointer"
                   >
                     <Sparkles className="w-3.5 h-3.5" />

@@ -4,12 +4,14 @@ import { Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { Activity, BarChart3, Crosshair, Edit3, Shield, Users } from 'lucide-react';
 import CommandLayout from './components/layout/CommandLayout';
 import ProtectedRoute from './components/auth/ProtectedRoute';
+import AssignHeroModal from './components/missions/AssignHeroModal';
 import CreateMissionModal from './components/missions/CreateMissionModal';
 import { AvailabilityBadge } from './components/ui/Badges';
 import { useAuth } from './context/AuthContext';
 import { useMissions } from './context/MissionContext';
 import AuthPage from './pages/AuthPage';
 import AdminDashboardPage from './pages/admin/AdminDashboardPage';
+import MissionBoardPage from './pages/admin/MissionBoardPage';
 import RosterAndApprovalsPage from './pages/admin/RosterAndApprovalsPage';
 
 const ADMIN_NAV = [
@@ -33,6 +35,7 @@ function AdminPortalShell() {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [lastCreatedCode, setLastCreatedCode] = useState(null);
+  const [assignModalMissionId, setAssignModalMissionId] = useState(null);
 
   // Live badge counts for both Mission Board and Hero Roster tabs
   const pendingHeroesCount = heroes.filter((h) => h.status === 'PENDING').length;
@@ -48,6 +51,7 @@ function AdminPortalShell() {
     const created = createMission(formData);
     setLastCreatedCode(created.code);
     setActiveTab('dashboard');
+    setAssignModalMissionId(created.id);
   };
 
   const handleLogout = () => {
@@ -69,7 +73,13 @@ function AdminPortalShell() {
           <AdminDashboardPage
             onNavigate={setActiveTab}
             onOpenCreate={() => setCreateModalOpen(true)}
+            onOpenAssign={setAssignModalMissionId}
             lastCreatedCode={lastCreatedCode}
+          />
+        ) : activeTab === 'missions' ? (
+          <MissionBoardPage
+            onOpenCreate={() => setCreateModalOpen(true)}
+            onOpenAssign={setAssignModalMissionId}
           />
         ) : activeTab === 'roster' ? (
           <RosterAndApprovalsPage />
@@ -96,6 +106,10 @@ function AdminPortalShell() {
         isOpen={createModalOpen}
         onClose={() => setCreateModalOpen(false)}
         onCreate={handleCreateMission}
+      />
+      <AssignHeroModal
+        missionId={assignModalMissionId}
+        onClose={() => setAssignModalMissionId(null)}
       />
     </>
   );
