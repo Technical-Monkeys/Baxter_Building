@@ -1,14 +1,14 @@
 import { Router } from "express";
-import * as adminController from "../controllers/adminController.js";
+import * as portalController from "../controllers/portalController.js";
 
 const protectedRoutes = Router();
 
-protectedRoutes.get("/pending-requests", adminController.pendingRequests)
-protectedRoutes.post("/verify-hero", adminController.verifyHero)
-protectedRoutes.post("/create-mission", adminController.createMission)
-protectedRoutes.get("/hero-list", adminController.getHeroList)
-protectedRoutes.get("/mission-list", adminController.getMissionList)
-protectedRoutes.patch("/assign-heroes", adminController.assignHeroes)
-protectedRoutes.patch("/update-details", adminController.updateDetails)
+protectedRoutes.get("/heroes", portalController.listHeroes);
+protectedRoutes.patch("/heroes/:id/approve", portalController.approveHero);
+protectedRoutes.delete("/heroes/:id", portalController.rejectHero);
+protectedRoutes.get("/missions", portalController.listMissions);
+protectedRoutes.post("/missions", portalController.createMission);
+protectedRoutes.patch("/missions/:id/status", portalController.updateMissionStatus);
+protectedRoutes.patch("/missions/:id/assignment", portalController.assignHero);
 
 export default protectedRoutes;

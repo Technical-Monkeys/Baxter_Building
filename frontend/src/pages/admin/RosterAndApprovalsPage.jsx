@@ -8,7 +8,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
-import { ALL_ABILITIES } from '../../data/mockData';
+import { ALL_ABILITIES } from '../../data/abilities';
 import { AvailabilityBadge } from '../../components/ui/Badges';
 import HeroDossierModal from '../../components/roster/HeroDossierModal';
 
@@ -43,20 +43,28 @@ export default function RosterAndApprovalsPage() {
     return matchesSearch && matchesAbility;
   });
 
-  const handleApprove = (applicant) => {
-    approveHero(applicant.id);
-    setFeedback({
-      type: 'APPROVED',
-      text: `${applicant.codename} (${applicant.name}) approved! They are now in the Active Roster and cleared to log into the Hero Portal.`,
-    });
+  const handleApprove = async (applicant) => {
+    try {
+      await approveHero(applicant.id);
+      setFeedback({
+        type: 'APPROVED',
+        text: `${applicant.codename} (${applicant.name}) approved! They are now in the Active Roster and cleared to log into the Hero Portal.`,
+      });
+    } catch (error) {
+      setFeedback({ type: 'REJECTED', text: error.message });
+    }
   };
 
-  const handleReject = (applicant) => {
-    rejectHero(applicant.id);
-    setFeedback({
-      type: 'REJECTED',
-      text: `${applicant.codename}'s enlistment application has been rejected and removed from the queue.`,
-    });
+  const handleReject = async (applicant) => {
+    try {
+      await rejectHero(applicant.id);
+      setFeedback({
+        type: 'REJECTED',
+        text: `${applicant.codename}'s enlistment application has been rejected and removed from the queue.`,
+      });
+    } catch (error) {
+      setFeedback({ type: 'REJECTED', text: error.message });
+    }
   };
 
   return (

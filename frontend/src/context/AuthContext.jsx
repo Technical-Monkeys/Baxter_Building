@@ -1,187 +1,192 @@
-import { createContext, useContext, useState } from 'react';
-import { INITIAL_HEROES } from '../data/mockData';
+import { createContext, useContext, useEffect, useState } from 'react';
+import {
+  approveHeroRequest,
+  getApiError,
+  getCurrentUser,
+  getHeroProfile,
+  getHeroes,
+  loginRequest,
+  logoutRequest,
+  registerRequest,
+  rejectHeroRequest,
+  updateHeroRequest,
+} from '../api/portal';
 
 const AuthContext = createContext(null);
 
-function readStorage(key, fallback) {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : fallback;
-  } catch {
-    return fallback;
-  }
+function createSession(account) {
+  const hero = account.hero;
+  const label = hero?.codename || account.name;
+  return {
+    id: account.id,
+    role: account.role,
+    heroId: hero?.id || null,
+    name: account.role === 'ADMIN' ? account.name : `${label} (${account.name})`,
+    initials: hero?.avatarInitials || account.name.split(/\s+/).map((part) => part[0]).join('').slice(0, 2),
+    subtitle:
+      account.role === 'ADMIN'
+        ? 'Director • Command Access'
+        : `Operative • Level ${hero?.clearanceLevel || 1}`,
+  };
 }
 
 export function AuthProvider({ children }) {
-  const [user, setUser] = useState(() => readStorage('baxter_session', null));
-  const [heroes, setHeroes] = useState(() => readStorage('baxter_heroes', INITIAL_HEROES));
+  const [user, setUser] = useState(null);
+  const [heroes, setHeroes] = useState([]);
+  const [currentHeroProfile, setCurrentHeroProfile] = useState(null);
+  const [authError, setAuthError] = useState('');
+  const [isLoading, setIsLoading] = useState(() => Boolean(localStorage.getItem('baxter_token')));
 
-  // NEW IN BRANCH 3: Single helper so every hero update stays synced with localStorage
-  const persistHeroes = (updatedList) => {
-    setHeroes(updatedList);
-    localStorage.setItem('baxter_heroes', JSON.stringify(updatedList));
-  };
-
-  const saveSession = (sessionObj) => {
-    setUser(sessionObj);
-    localStorage.setItem('baxter_session', JSON.stringify(sessionObj));
-    localStorage.setItem('baxter_token', `mock-jwt-${sessionObj.role.toLowerCase()}`);
-  };
-
-  const login = (email, password) => {
-    const normalized = email.trim().toLowerCase();
-
-    if (!normalized || !password.trim()) {
-      return { ok: false, error: 'Please enter both your S.H.I.E.L.D. email and passkey.' };
-    }
-
-    if (normalized === 'fury@shield.gov' || normalized.includes('admin')) {
-      const adminSession = {
-        role: 'ADMIN',
-        name: 'Director Nick Fury',
-        initials: 'NF',
-        subtitle: 'Director • Level 10',
-      };
-      saveSession(adminSession);
-      return { ok: true, role: 'ADMIN' };
-    }
-
-    const foundHero = heroes.find((h) => h.email.toLowerCase() === normalized);
-    if (!foundHero) {
-      return {
-        ok: false,
-        error: 'No S.H.I.E.L.D. dossier found for that email. Try a Quick Access preset below.',
+  useEffect(() => {
+    let active = true;
+    const token = localStorage.getItem('baxter_token');
+    if (!token) {
+      return () => {
+        active = false;
       };
     }
 
-    if (foundHero.status === 'PENDING') {
-      return {
-        ok: false,
-        error: `Clearance Pending: ${foundHero.codename}'s registration is awaiting Director Nick Fury's approval.`,
-      };
-    }
+    getCurrentUser()
+      .then(async (account) => {
+        if (!active) return;
+        const accountHeroes = account.role === 'ADMIN' ? await getHeroes() : null;
+        if (!active) return;
+        setUser(createSession(account));
+        setCurrentHeroProfile(account.hero || null);
+        if (accountHeroes) setHeroes(accountHeroes);
+      })
+      .catch((error) => {
+        if (!active) return;
+        localStorage.removeItem('baxter_token');
+        localStorage.removeItem('baxter_session');
+        setUser(null);
+        setCurrentHeroProfile(null);
+        setHeroes([]);
+        setAuthError(getApiError(error));
+      })
+      .finally(() => {
+        if (active) setIsLoading(false);
+      });
 
-    const heroSession = {
-      role: 'HERO',
-      heroId: foundHero.id,
-      name: `${foundHero.codename} (${foundHero.name})`,
-      initials: foundHero.avatarInitials,
-      subtitle: `Operative • Level ${foundHero.clearanceLevel}`,
+    return () => {
+      active = false;
     };
-    saveSession(heroSession);
-    return { ok: true, role: 'HERO' };
-  };
+  }, []);
 
-  const quickLogin = (target) => {
-    if (target === 'ADMIN') {
-      return login('fury@shield.gov', 'director-pass');
+  const login = async (email, password) => {
+    if (!email.trim() || !password.trim()) {
+      return { ok: false, error: 'Please enter both your email and password.' };
     }
-    const hero = heroes.find((h) => h.id === target);
-    if (!hero) return { ok: false, error: 'Demo hero not found.' };
-    return login(hero.email, 'hero-pass');
-  };
-
-  const registerHero = ({ name, codename, email, expertise, abilities }) => {
-    const cleanEmail = email.trim().toLowerCase();
-    const alreadyExists = heroes.some((h) => h.email.toLowerCase() === cleanEmail);
-
-    if (alreadyExists) {
-      return { ok: false, error: 'An operative with this email is already registered.' };
+    try {
+      const result = await loginRequest({ email: email.trim(), password });
+      localStorage.setItem('baxter_token', result.token);
+      const session = createSession(result.user);
+      localStorage.setItem('baxter_session', JSON.stringify(session));
+      setUser(session);
+      setCurrentHeroProfile(result.user.hero || null);
+      if (result.user.role === 'ADMIN') setHeroes(await getHeroes());
+      setAuthError('');
+      return { ok: true, role: result.user.role };
+    } catch (error) {
+      localStorage.removeItem('baxter_token');
+      localStorage.removeItem('baxter_session');
+      setUser(null);
+      setCurrentHeroProfile(null);
+      setHeroes([]);
+      setAuthError('');
+      return { ok: false, error: getApiError(error) };
     }
-
-    const initials = codename
-      .trim()
-      .split(/\s+/)
-      .map((word) => word[0])
-      .join('')
-      .slice(0, 2)
-      .toUpperCase();
-
-    const newHero = {
-      id: `h-${Date.now()}`,
-      name: name.trim(),
-      codename: codename.trim(),
-      email: cleanEmail,
-      avatarInitials: initials || 'HX',
-      accentColor: '#06B6D4',
-      abilities,
-      expertise: expertise.trim() || 'General Tactical Operations',
-      status: 'PENDING',
-      availability: 'AVAILABLE',
-      fatigue: 5,
-      completedMissions: 0,
-      clearanceLevel: 1,
-      joinedAt: new Date().toISOString().slice(0, 10),
-    };
-
-    persistHeroes([newHero, ...heroes]);
-    return { ok: true, hero: newHero };
   };
 
-  // NEW IN BRANCH 3: Nick Fury approves a pending recruit -> unlocks their Hero Portal!
-  const approveHero = (heroId) => {
-    const updated = heroes.map((h) =>
-      h.id === heroId ? { ...h, status: 'APPROVED', clearanceLevel: 5 } : h
-    );
-    persistHeroes(updated);
+  const registerHero = async ({ name, codename, email, password, expertise, abilities }) => {
+    try {
+      const result = await registerRequest({
+        name: name.trim(),
+        codename: codename.trim(),
+        email: email.trim().toLowerCase(),
+        password,
+        expertise: expertise.trim(),
+        abilities,
+      });
+      return { ok: true, hero: result.hero };
+    } catch (error) {
+      return { ok: false, error: getApiError(error) };
+    }
   };
 
-  // NEW IN BRANCH 3: Nick Fury rejects a pending recruit -> removes dossier from queue
-  const rejectHero = (heroId) => {
-    const updated = heroes.filter((h) => h.id !== heroId);
-    persistHeroes(updated);
+  const refreshHeroes = async () => {
+    const updatedHeroes = await getHeroes();
+    setHeroes(updatedHeroes);
+    return updatedHeroes;
   };
 
-  // 7: Letting logged-in heroes update their own availability, expertise & abilities
-  const updateHeroProfile = (heroId, { expertise, abilities, availability }) => {
-    if (!abilities || abilities.length === 0) {
+  const refreshHeroProfile = async () => {
+    const updatedHero = await getHeroProfile();
+    setCurrentHeroProfile(updatedHero);
+    return updatedHero;
+  };
+
+  const approveHero = async (heroId) => {
+    const updatedHero = await approveHeroRequest(heroId);
+    setHeroes((current) => [
+      updatedHero,
+      ...current.filter((hero) => hero.id !== heroId),
+    ]);
+  };
+
+  const rejectHero = async (heroId) => {
+    await rejectHeroRequest(heroId);
+    setHeroes((current) => current.filter((hero) => hero.id !== heroId));
+  };
+
+  const updateHeroProfile = async (heroId, profile) => {
+    if (!profile.abilities?.length) {
       return { ok: false, error: 'You must keep at least one combat or tactical ability.' };
     }
-
-    const updated = heroes.map((h) =>
-      h.id === heroId
-        ? {
-            ...h,
-            expertise: expertise.trim() || h.expertise,
-            abilities,
-            availability,
-            // Switching into STANDBY rest cools workload down (-15%)
-            fatigue:
-              availability === 'STANDBY' && h.availability !== 'STANDBY'
-                ? Math.max(0, h.fatigue - 15)
-                : h.fatigue,
-          }
-        : h
-    );
-    persistHeroes(updated);
-    return {
-      ok: true,
-      message: 'Dossier synchronized with Baxter Building Command Database.',
-    };
+    try {
+      const updatedHero = await updateHeroRequest(profile);
+      setCurrentHeroProfile(updatedHero);
+      setHeroes((current) =>
+        current.map((hero) => (hero.id === heroId ? updatedHero : hero))
+      );
+      return {
+        ok: true,
+        message: 'Dossier synchronized with Baxter Building Command Database.',
+      };
+    } catch (error) {
+      return { ok: false, error: getApiError(error) };
+    }
   };
 
-
-  const logout = () => {
-    setUser(null);
-    localStorage.removeItem('baxter_session');
-    localStorage.removeItem('baxter_token');
+  const logout = async () => {
+    try {
+      await logoutRequest();
+    } catch (error) {
+      console.error('Backend logout failed:', getApiError(error));
+    } finally {
+      localStorage.removeItem('baxter_token');
+      localStorage.removeItem('baxter_session');
+      setUser(null);
+      setHeroes([]);
+      setCurrentHeroProfile(null);
+    }
   };
-
-  const currentHeroProfile =
-    user?.role === 'HERO' ? heroes.find((h) => h.id === user.heroId) || null : null;
 
   return (
     <AuthContext.Provider
       value={{
         user,
         heroes,
-        setHeroes: persistHeroes,
         currentHeroProfile,
+        isLoading,
+        authError,
         login,
-        quickLogin,
         registerHero,
         approveHero,
         rejectHero,
+        refreshHeroes,
+        refreshHeroProfile,
+        updateHeroProfile,
         logout,
       }}
     >
@@ -190,6 +195,7 @@ export function AuthProvider({ children }) {
   );
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useAuth() {
   const ctx = useContext(AuthContext);
   if (!ctx) {

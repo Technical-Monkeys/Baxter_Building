@@ -2,10 +2,13 @@ import jwt from "jsonwebtoken";
 
 const authenticate = async (req,res,next)=>{
     try {
-        const token = req.cookies.token;
+        const authorization = req.get("authorization");
+        const token = authorization?.startsWith("Bearer ")
+            ? authorization.slice(7)
+            : req.cookies.token;
 
 if(!token){
-    return res.json({
+    return res.status(401).json({
         message: "No token.. Access Denied!!"
     });
 }

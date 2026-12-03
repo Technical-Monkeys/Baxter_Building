@@ -6,7 +6,6 @@ import CommandLayout from './components/layout/CommandLayout';
 import ProtectedRoute from './components/auth/ProtectedRoute';
 import AssignHeroModal from './components/missions/AssignHeroModal';
 import CreateMissionModal from './components/missions/CreateMissionModal';
-import { AvailabilityBadge } from './components/ui/Badges';
 import { useAuth } from './context/AuthContext';
 import { useMissions } from './context/MissionContext';
 import AuthPage from './pages/AuthPage';
@@ -29,7 +28,7 @@ const HERO_NAV = [
 
 function AdminPortalShell() {
   const { user, heroes, logout } = useAuth();
-  const { missions, createMission } = useMissions();
+  const { missions, createMission, loadError: missionLoadError } = useMissions();
   const navigate = useNavigate();
 
   const [activeTab, setActiveTab] = useState('dashboard');
@@ -47,11 +46,12 @@ function AdminPortalShell() {
     return item;
   });
 
-  const handleCreateMission = (formData) => {
-    const created = createMission(formData);
+  const handleCreateMission = async (formData) => {
+    const created = await createMission(formData);
     setLastCreatedCode(created.code);
     setActiveTab('dashboard');
     setAssignModalMissionId(created.id);
+    return created;
   };
 
   const handleLogout = () => {
@@ -69,6 +69,11 @@ function AdminPortalShell() {
         onNewMission={() => setCreateModalOpen(true)}
         onLogout={handleLogout}
       >
+        {missionLoadError && (
+          <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/35 text-xs text-red-300">
+            Mission data could not be loaded: {missionLoadError}
+          </div>
+        )}
         {activeTab === 'dashboard' ? (
           <AdminDashboardPage
             onNavigate={setActiveTab}
@@ -117,6 +122,7 @@ function AdminPortalShell() {
 
 function HeroPortalShell() {
   const { user, logout } = useAuth();
+  const { loadError: missionLoadError } = useMissions();
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('hero-home');
 
@@ -133,13 +139,20 @@ function HeroPortalShell() {
       user={user}
       onLogout={handleLogout}
     >
+      {missionLoadError && (
+        <div className="mb-4 p-3 rounded-xl bg-red-500/10 border border-red-500/35 text-xs text-red-300">
+          Mission data could not be loaded: {missionLoadError}
+        </div>
+      )}
       <HeroPortalPage activeTab={activeTab} />
     </CommandLayout>
   );
 }
 
 export default function App() {
-  const { user } = useAuth();
+  const { user, isLoading } = useAuth();
+
+  if (isLoading) return null;
 
   return (
     <Routes>

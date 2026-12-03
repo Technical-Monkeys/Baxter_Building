@@ -1,22 +1,26 @@
 import { useState } from 'react';
 import { AlertTriangle, X } from 'lucide-react';
-import { ALL_ABILITIES } from '../../data/mockData';
+import { ALL_ABILITIES } from '../../data/abilities';
 
 export default function CreateMissionModal({ isOpen, onClose, onCreate }) {
   // Default dates: today and 2 days later (YYYY-MM-DD format required by <input type="date">)
-  const today = new Date().toISOString().slice(0, 10);
-  const twoDaysLater = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000)
-    .toISOString()
-    .slice(0, 10);
+  const [dateDefaults] = useState(() => {
+    const today = new Date().toISOString().slice(0, 10);
+    const twoDaysLater = new Date(new Date().getTime() + 2 * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(0, 10);
+    return { today, twoDaysLater };
+  });
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [sector, setSector] = useState('Manhattan — Sector 7');
   const [priority, setPriority] = useState('HIGH');
-  const [startDate, setStartDate] = useState(today);
-  const [deadline, setDeadline] = useState(twoDaysLater);
+  const [startDate, setStartDate] = useState(dateDefaults.today);
+  const [deadline, setDeadline] = useState(dateDefaults.twoDaysLater);
   const [requiredAbilities, setRequiredAbilities] = useState(['Flight', 'Tech & AI']);
   const [error, setError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   // Render nothing when the modal is closed
   if (!isOpen) return null;
@@ -29,7 +33,7 @@ export default function CreateMissionModal({ isOpen, onClose, onCreate }) {
     );
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
 
@@ -49,15 +53,23 @@ export default function CreateMissionModal({ isOpen, onClose, onCreate }) {
       return;
     }
 
-    onCreate({
-      title,
-      description,
-      sector,
-      priority,
-      startDate,
-      deadline,
-      requiredAbilities,
-    });
+    setIsSubmitting(true);
+    try {
+      await onCreate({
+        title,
+        description,
+        sector,
+        priority,
+        startDate,
+        deadline,
+        requiredAbilities,
+      });
+    } catch (requestError) {
+      setError(requestError.message);
+      return;
+    } finally {
+      setIsSubmitting(false);
+    }
 
     // Reset form fields cleanly for the next directive
     setTitle('');
@@ -228,9 +240,10 @@ export default function CreateMissionModal({ isOpen, onClose, onCreate }) {
             </button>
             <button
               type="submit"
+              disabled={isSubmitting}
               className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-bold text-xs uppercase tracking-wider shadow-[0_0_20px_rgba(6,182,212,0.25)] cursor-pointer"
             >
-              Create Mission Directive
+              {isSubmitting ? 'Creating Directive...' : 'Create Mission Directive'}
             </button>
           </div>
         </form>

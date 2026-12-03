@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useMissions } from '../../context/MissionContext';
-import { ALL_ABILITIES } from '../../data/mockData';
+import { ALL_ABILITIES } from '../../data/abilities';
 import { AvailabilityBadge, PriorityBadge } from '../../components/ui/Badges';
 
 export default function HeroPortalPage({ activeTab }) {
@@ -20,13 +20,13 @@ export default function HeroPortalPage({ activeTab }) {
   const [editAvailability, setEditAvailability] = useState(hero?.availability || 'AVAILABLE');
   const [feedback, setFeedback] = useState(null);
 
-  // Keep form fields synced whenever the logged-in hero profile changes
   useEffect(() => {
-    if (hero) {
-      setEditExpertise(hero.expertise);
-      setEditAbilities(hero.abilities);
-      setEditAvailability(hero.availability);
-    }
+    if (!hero) return;
+    // Keep the editor aligned with profile changes returned by the backend.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setEditExpertise(hero.expertise);
+    setEditAbilities(hero.abilities);
+    setEditAvailability(hero.availability);
   }, [hero]);
 
   if (!hero) return null;
@@ -36,8 +36,8 @@ export default function HeroPortalPage({ activeTab }) {
   const activeOps = myMissions.filter((m) => m.status !== 'COMPLETED');
   const pastOps = myMissions.filter((m) => m.status === 'COMPLETED');
 
-  const handleStatusUpdate = (missionId, nextStatus) => {
-    const res = updateMissionStatus(missionId, nextStatus);
+  const handleStatusUpdate = async (missionId, nextStatus) => {
+    const res = await updateMissionStatus(missionId, nextStatus);
     if (res.ok) {
       setFeedback({ type: 'OK', text: res.message });
     }
@@ -49,9 +49,9 @@ export default function HeroPortalPage({ activeTab }) {
     );
   };
 
-  const handleSaveProfile = (e) => {
+  const handleSaveProfile = async (e) => {
     e.preventDefault();
-    const res = updateHeroProfile(hero.id, {
+    const res = await updateHeroProfile(hero.id, {
       expertise: editExpertise,
       abilities: editAbilities,
       availability: editAvailability,
@@ -125,6 +125,7 @@ export default function HeroPortalPage({ activeTab }) {
                   type="button"
                   key={status}
                   onClick={() => setEditAvailability(status)}
+                  disabled={hero.availability === 'ON_MISSION' && status !== 'ON_MISSION'}
                   className={`py-2.5 rounded-xl text-xs font-mono border transition-all cursor-pointer ${
                     editAvailability === status
                       ? 'bg-cyan-500/20 text-cyan-300 border-cyan-400 font-bold'
@@ -197,9 +198,15 @@ export default function HeroPortalPage({ activeTab }) {
   return (
     <div className="space-y-6">
       {feedback && (
-        <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/35 text-xs text-emerald-300 flex items-center justify-between gap-2">
+        <div className={`p-3.5 rounded-xl border text-xs flex items-center justify-between gap-2 ${
+          feedback.type === 'ERROR'
+            ? 'bg-red-500/10 border-red-500/35 text-red-300'
+            : 'bg-emerald-500/10 border-emerald-500/35 text-emerald-300'
+        }`}>
           <span className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
+            {feedback.type === 'ERROR'
+              ? <AlertTriangle className="w-4 h-4 shrink-0" />
+              : <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />}
             {feedback.text}
           </span>
           <button
